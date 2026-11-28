@@ -295,3 +295,24 @@ def test_gate_tolerates_a_small_train_dip_when_pooled_gain_is_clear():
     assert v.promote, v.reason
     cand_bad = [_s(b, "train", 20.0) for b in tr] + [_s(b, "synthetic", 40.0) for b in sy]
     assert not decide(champ, cand_bad).promote  # -240 on train is beyond noise
+
+
+def test_public_only_gate_pools_train_and_holdout():
+    from hr_opt.coach.evidence import holdout_labels
+
+    pub = [f"P-{i:03d}" for i in range(1, 21)]
+    held = holdout_labels(pub, 8)
+    sp = lambda b: "holdout" if b in held else "train"  # noqa: E731
+    champ = [_s(b, sp(b), 20.0) for b in pub]
+    cand = [_s(b, sp(b), 20.0 if sp(b) == "train" and b != pub[0] else 30.0) for b in pub]
+    v = decide(champ, cand)
+    assert v.stats["synthetic"]["n"] == 0
+    assert v.stats["selection"]["n"] == 20  # train + holdout pooled when synthetic is off
+
+
+def test_rollback_needs_a_drop_beyond_noise():
+    rec = {f"P-{i:03d}": 30.0 for i in range(20)}
+    small = {k: v - 7.0 for k, v in rec.items()}  # -140 on 20 buyers: inside 2 SE (174)
+    big = {k: v - 10.0 for k, v in rec.items()}  # -200: beyond noise
+    assert not needs_rollback(rec, small)[0]
+    assert needs_rollback(rec, big)[0]

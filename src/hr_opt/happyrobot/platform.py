@@ -366,6 +366,8 @@ class HappyRobotPlatform:
         prompt, commit, PR, merge, deploy): development-branch and the deployment stay equal.
         """
         prompt = self.get_prompt(champion_branch_id)
+        if prompt == self.get_prompt(self.ids.dev_branch):
+            return {"skipped": "the target already runs that prompt"}
         stamp = time.strftime("%Y%m%d-%H%M%S")
         bid = self.fork(self.ids.dev_branch, f"coach/rollback-{stamp}")
         self.set_prompt(bid, prompt, "coach rollback: restore previous champion prompt")
