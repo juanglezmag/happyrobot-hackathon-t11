@@ -125,6 +125,8 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--mock", action="store_true", help="fake platform + fake brain (no network)")
     c.add_argument("--seed-baseline", type=Path, help="baseline json with scorer run ids")
     c.add_argument("--until", help="keep iterating until HH:MM (local), then stop")
+    c.add_argument("--resume", action="store_true",
+                   help="finish the latest planned iteration from the runs already on its branches")
     c.add_argument(
         "--champion",
         help="improve this HappyRobot branch (e.g. champion/teddy) instead of development: forks "
@@ -139,6 +141,7 @@ def main(argv: list[str] | None = None) -> int:
     ev.add_argument("--source", help="measure: HappyRobot branch to copy and measure")
     ev.add_argument("--label", default="start", help="measure: name of the reference point")
     ev.add_argument("--repeats", type=int, default=2)
+    ev.add_argument("--recover", help="measure: collect finished runs from this coach/measure-* branch")
     ev.add_argument("--analyzer", action="store_true", help="also run D3 (one Claude call)")
     ab = sub.add_parser("ab", help="A/B two HappyRobot branches on the same buyers")
     ab.add_argument("--a", required=True, help="branch name or id (e.g. champion/teddy)")
@@ -157,7 +160,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "evals" and args.which == "measure":
         from hr_opt.coach.measure import measure
 
-        r = measure(_platform(False), args.source, args.label, args.repeats)
+        r = measure(_platform(False), args.source, args.label, args.repeats, args.recover)
         print(f"MEASURE: {args.label} source={args.source} all={r['metrics'].get('all')} -> {r['path']}")
         return 0
     if args.cmd == "evals":
@@ -210,6 +213,12 @@ def main(argv: list[str] | None = None) -> int:
               f"output_tokens={USAGE['output_tokens']} est_usd={usd:.4f}")
 
     atexit.register(_usage_line)
+    if args.resume:
+        from hr_opt.coach.loop import resume_iteration
+
+        result = resume_iteration(platform, cfg, state)
+        print(json.dumps({k: result[k] for k in ("decision", "reason") if k in result}))
+        return 0
     n = 0
     while True:
         result = run_iteration(platform, client, cfg, state)

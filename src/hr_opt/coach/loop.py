@@ -218,12 +218,24 @@ def run_iteration(
         ensure_synthetic(platform, cand_bid)
         platform.set_prompt(cand_bid, candidate.prompt_md, f"coach it{it}: " + hyp.change[:200])
         platform.commit(cand_bid, f"coach it{it}: {hyp.change}"[:512])
+    _save_plan(it, stamp, champion_prompt, champ_bid, cand_bid, errors, rollback_due, hyp,
+               diagnosis, candidate, analysis_stats)
     log(f"[it{it}] evaluating champion {champ_bid} and candidate {cand_bid}")
     with ThreadPoolExecutor(max_workers=2) as pool:
         fc = pool.submit(evaluate, platform, champ_bid, cfg)
         fk = pool.submit(evaluate, platform, cand_bid, cfg) if cand_bid else None
         _, champ_out, champ_scored = fc.result()
         cand_out, cand_scored = (fk.result()[1:] if fk else ([], []))
+    return _conclude(platform, cfg, state, it, hyp, diagnosis, candidate, analysis_stats,
+                     champion_prompt, champ_bid, cand_bid, errors, rollback_due,
+                     champ_out, champ_scored, cand_out, cand_scored, log)
+
+
+def _conclude(platform, cfg, state, it, hyp, diagnosis, candidate, analysis_stats,
+              champion_prompt, champ_bid, cand_bid, errors, rollback_due,
+              champ_out, champ_scored, cand_out, cand_scored, log) -> dict:
+    """Everything after the evaluation: dump evidence, rollback check, gate, promote, log.
+    Shared by a live iteration and `resume_iteration` (evidence recovered from the branches)."""
     _dump(f"it{it}-champion", champ_out, champ_scored)
     if cand_bid:
         _dump(f"it{it}-candidate", cand_out, cand_scored)
@@ -319,6 +331,55 @@ def run_iteration(
         {"champion": champ_scored, "candidate": cand_scored},
         log,
     )
+
+
+def _plan_path(it: int) -> Path:
+    return EVIDENCE_DIR / f"it{it}-plan.json"
+
+
+def _save_plan(it, stamp, champion_prompt, champ_bid, cand_bid, errors, rollback_due, hyp,
+               diagnosis, candidate, analysis_stats) -> None:
+    """Written BEFORE the evaluation starts, so a crash during it can be resumed (2026-11-28:
+    a transient MCP error killed C0 after its brain calls, and the plan only lived in memory)."""
+    EVIDENCE_DIR.mkdir(parents=True, exist_ok=True)
+    _plan_path(it).write_text(json.dumps({
+        "iteration": it, "stamp": stamp, "champion_prompt": champion_prompt,
+        "champ_bid": champ_bid, "cand_bid": cand_bid, "errors": errors,
+        "rollback_due": rollback_due, "hyp": hyp.model_dump(mode="json"),
+        "diagnosis": diagnosis.model_dump(), "candidate": candidate.model_dump(),
+        "analysis_stats": analysis_stats,
+    }, indent=1, ensure_ascii=False))
+
+
+def resume_iteration(platform: Any, cfg: CoachConfig, state: State | None = None, log=print) -> dict:
+    """Finish the latest planned iteration from the runs already on its two branches."""
+    state = state or State.load()
+    plans = sorted(EVIDENCE_DIR.glob("it*-plan.json"), key=lambda p: int(p.name[2:].split("-")[0]))
+    if not plans:
+        raise SystemExit("nothing to resume: no it*-plan.json in " + str(EVIDENCE_DIR))
+    plan = json.loads(plans[-1].read_text())
+    it = plan["iteration"]
+    if (EVIDENCE_DIR / f"it{it}-champion.json").exists():
+        raise SystemExit(f"iteration {it} already concluded")
+    state.iteration = it
+    hyp = Hypothesis(**plan["hyp"])
+    diagnosis = brain.Diagnosis(**plan["diagnosis"])
+    candidate = brain.Candidate(**plan["candidate"])
+
+    def collect(bid):
+        if not bid:
+            return [], []
+        bench = build_bench(platform.tests(bid), load_synthetic(), cfg.n_holdout)
+        by = {b.label: b for b in bench}
+        outs = platform.collect(bid, [(b.label, b.test_id) for b in bench], cfg.repeats)
+        return outs, [score(o, by[o.buyer]) for o in outs]
+
+    log(f"[it{it}] resuming from {plans[-1].name}: collecting finished runs")
+    champ_out, champ_scored = collect(plan["champ_bid"])
+    cand_out, cand_scored = collect(plan["cand_bid"])
+    return _conclude(platform, cfg, state, it, hyp, diagnosis, candidate, plan["analysis_stats"],
+                     plan["champion_prompt"], plan["champ_bid"], plan["cand_bid"], plan["errors"],
+                     plan["rollback_due"], champ_out, champ_scored, cand_out, cand_scored, log)
 
 
 def _pr_body(hyp: Hypothesis, stats: dict) -> str:

@@ -21,13 +21,23 @@ ROOT = Path(__file__).resolve().parents[3]
 OUT = ROOT / "runs" / "evals"
 
 
-def measure(platform: Any, source: str, label: str, repeats: int = 2) -> dict:
+def measure(platform: Any, source: str, label: str, repeats: int = 2, recover: str | None = None) -> dict:
+    """Measure `source` on the full bench. With `recover` (a `coach/measure-*` branch name), collect
+    the finished runs already on that branch instead of running anything again."""
+    from hr_opt.coach.evidence import build_bench, load_synthetic, score
     from hr_opt.coach.loop import CoachConfig, ensure_synthetic, evaluate
 
-    src = resolve_branch(platform, source)
-    bid = platform.fork(src, f"coach/measure-{label}-{datetime.now():%Y%m%d-%H%M%S}")
-    ensure_synthetic(platform, bid)
-    _, outcomes, scored = evaluate(platform, bid, CoachConfig(repeats=repeats))
+    if recover:
+        bid = resolve_branch(platform, recover)
+        bench = build_bench(platform.tests(bid), load_synthetic())
+        by = {b.label: b for b in bench}
+        outcomes = platform.collect(bid, [(b.label, b.test_id) for b in bench], repeats)
+        scored = [score(o, by[o.buyer]) for o in outcomes]
+    else:
+        src = resolve_branch(platform, source)
+        bid = platform.fork(src, f"coach/measure-{label}-{datetime.now():%Y%m%d-%H%M%S}")
+        ensure_synthetic(platform, bid)
+        _, outcomes, scored = evaluate(platform, bid, CoachConfig(repeats=repeats))
     rec = {"label": label, "source": source, "branch": bid, "repeats": repeats,
            "at": datetime.now().isoformat(timespec="seconds"),
            "metrics": core_metrics(scored),

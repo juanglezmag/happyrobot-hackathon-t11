@@ -102,6 +102,9 @@ class FakePlatform:
                 )
         return out
 
+    def collect(self, branch_id, tests, repeats=1):
+        return self.run_tests(branch_id, tests, repeats)
+
     def transcript(self, run_id: str) -> list[dict]:
         return []
 

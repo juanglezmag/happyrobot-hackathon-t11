@@ -35,12 +35,13 @@ class Ids:
 
 
 class HappyRobotPlatform:
-    def __init__(self, ids: Ids | None = None, hr: Any = None, sleep: Callable = time.sleep):
+    def __init__(self, ids: Ids | None = None, hr: Any = None, sleep: Callable = time.sleep, retries: int = 4):
         if hr is None:
             from servers import happyrobot as hr  # generated wrappers (Juan's connector)
         self.hr = hr
         self.ids = ids or Ids()
         self.sleep = sleep
+        self.retries = retries
         self._session: str | None = None
 
     # ------------------------------------------------------------------ helpers
@@ -119,8 +120,29 @@ class HappyRobotPlatform:
         )
         return _find_key(out, "persistent_id") or _find_key(out, "id")
 
+    def _call(self, fn: Callable, /, **kw: Any) -> Any:
+        """One platform call with bounded retries for transient transport errors.
+
+        Each MCP call opens its own session; under load the server can refuse the handshake
+        (2026-11-28: `MCPError` in `initialize` killed a 100-call measurement). A tool error the
+        server reports for the call itself (`MCPToolError`) is not retried.
+        """
+        from hr_opt.mcp_bridge.client import MCPToolError
+
+        for attempt in range(self.retries + 1):
+            try:
+                return fn(**kw)
+            except MCPToolError:
+                raise
+            except Exception:
+                if attempt == self.retries:
+                    raise
+                self.sleep(min(30.0, 2.0 * 2**attempt))
+        raise AssertionError("unreachable")
+
     def _start(self, branch_id: str, test_id: str) -> str:
-        out = self.hr.run_adversarial_test(
+        out = self._call(
+            self.hr.run_adversarial_test,
             testId=test_id,
             useCaseId=self.ids.workflow,
             branchId=branch_id,
@@ -130,17 +152,37 @@ class HappyRobotPlatform:
         return _find_key(out, "scenarioRunId") or _find_key(out, "id") or ""
 
     def _runs(self, branch_id: str, test_id: str) -> list[dict]:
-        out = self.hr.get_adversarial_test_runs(
-            testId=test_id, useCaseId=self.ids.workflow, branchId=branch_id
+        out = self._call(
+            self.hr.get_adversarial_test_runs,
+            testId=test_id, useCaseId=self.ids.workflow, branchId=branch_id,
         )
         runs = out.get("runs", {})
         return runs.get("runs", []) if isinstance(runs, dict) else runs
 
     def transcript(self, run_id: str) -> list[dict]:
-        out = self.hr.view_run(
-            run_id=run_id, use_case_id=self.ids.workflow, action="node", node_id=self.ids.agent_node
+        out = self._call(
+            self.hr.view_run,
+            run_id=run_id, use_case_id=self.ids.workflow, action="node", node_id=self.ids.agent_node,
         )
         return (out.get("transcript") or {}).get("messages", [])
+
+    def _outcomes(self, jobs: list[tuple[str, str]], done: dict[str, dict]) -> list[CallOutcome]:
+        """(label, run_id) jobs + finished e2e runs -> parsed outcomes; a failed fetch is an
+        errored call, never a crash of the whole evaluation."""
+
+        def fetch(job: tuple[str, str]) -> CallOutcome:
+            label, run_id = job
+            r = done.get(run_id)
+            if not r or r.get("status") != "completed" or not r.get("target_run_id"):
+                return CallOutcome(buyer=label, run_id=run_id, error=(r or {}).get("status", "timeout"))
+            try:
+                msgs = self.transcript(r["target_run_id"])
+            except Exception as e:  # noqa: BLE001 - recorded on the call, counted by the error stop rule
+                return CallOutcome(buyer=label, run_id=r["target_run_id"], error=f"fetch: {type(e).__name__}")
+            return parse_outcome(label, msgs, r["target_run_id"])
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            return list(pool.map(fetch, jobs))
 
     def run_tests(
         self,
@@ -150,39 +192,49 @@ class HappyRobotPlatform:
         timeout_s: float = 900,
         poll_s: float = 15,
     ) -> list[CallOutcome]:
-        """Start every (test x repeat) at once, wait for all, return parsed outcomes."""
+        """Start every (test x repeat) at once, wait for all, return parsed outcomes.
+
+        Polls each test once per round (not once per repeat), and stops polling a test once all
+        of its runs are finished.
+        """
         jobs: list[tuple[str, str, str]] = []
         for label, tid in tests:
             for _ in range(repeats):
                 jobs.append((label, tid, self._start(branch_id, tid)))
+        want: dict[str, set[str]] = {}
+        for _label, tid, run_id in jobs:
+            want.setdefault(tid, set()).add(run_id)
         done: dict[str, dict] = {}
         deadline = time.monotonic() + timeout_s
         while len(done) < len(jobs) and time.monotonic() < deadline:
             self.sleep(poll_s)
-            for _label, tid, run_id in jobs:
-                if run_id in done:
+            for tid, ids in want.items():
+                if ids <= done.keys():
                     continue
-                for r in self._runs(branch_id, tid):
-                    if r.get("id") == run_id and r.get("status") in (
-                        "completed",
-                        "failed",
-                        "canceled",
-                    ):
-                        done[run_id] = r
-        results: list[CallOutcome] = []
+                try:
+                    runs = self._runs(branch_id, tid)
+                except Exception:  # noqa: BLE001 - retried inside _call; try again next round
+                    continue
+                for r in runs:
+                    if r.get("id") in ids and r.get("status") in ("completed", "failed", "canceled"):
+                        done[r["id"]] = r
+        return self._outcomes([(label, run_id) for label, _tid, run_id in jobs], done)
 
-        def fetch(job: tuple[str, str, str]) -> CallOutcome:
-            label, _tid, run_id = job
-            r = done.get(run_id)
-            if not r or r.get("status") != "completed" or not r.get("target_run_id"):
-                return CallOutcome(
-                    buyer=label, run_id=run_id, error=(r or {}).get("status", "timeout")
-                )
-            return parse_outcome(label, self.transcript(r["target_run_id"]), r["target_run_id"])
-
-        with ThreadPoolExecutor(max_workers=6) as pool:
-            results = list(pool.map(fetch, jobs))
-        return results
+    def collect(
+        self, branch_id: str, tests: Iterable[tuple[str, str]], repeats: int = 1
+    ) -> list[CallOutcome]:
+        """Recover results already on a branch: the newest `repeats` finished runs per test.
+        Used when an evaluation's calls ran but its process died before collecting them."""
+        jobs: list[tuple[str, str]] = []
+        done: dict[str, dict] = {}
+        for label, tid in tests:
+            finished = [r for r in self._runs(branch_id, tid)
+                        if r.get("status") in ("completed", "failed", "canceled")][:repeats]
+            for r in finished:
+                done[r["id"]] = r
+                jobs.append((label, r["id"]))
+            jobs += [(label, f"missing-{label}-{i}") for i in range(repeats - len(finished))]
+        return self._outcomes(jobs, done)
 
     # ------------------------------------------------------------------ promote / rollback
     def dev_target(self) -> str:
