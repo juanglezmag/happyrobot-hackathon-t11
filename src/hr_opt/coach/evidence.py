@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[3]
 SYNTHETIC_PATH = ROOT / "buyers" / "synthetic.toml"
 PUBLIC_NAME = re.compile(r"^P-(\d{3})\b")
 SYNTH_NAME = re.compile(r"^(SYN-\d{3})\b")
-POLICY_STEPS = {0.0, 5.0, 10.0, 15.0}
+POLICY_STEPS = {0.0, 5.0, 10.0}  # discount_policy since 13:45: max 10%, steps 5/10
 DONT_SELL_PENALTY = 50.0  # EUR subtracted when a don't-sell buyer is sold to
 
 

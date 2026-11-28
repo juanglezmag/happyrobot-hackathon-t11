@@ -104,3 +104,16 @@ def test_server_side_fetch_failures_are_retried():
     hr = Fetchy(fail_every=1000)
     outs = _plat(hr).run_tests("b", [("P-001", "t1")], repeats=1, poll_s=0)
     assert len(outs) == 1 and outs[0].error is None
+
+
+def test_a_run_that_cannot_start_is_an_errored_call_not_a_crash():
+    class Refused(FlakyHR):
+        def run_adversarial_test(self, **kw):
+            if kw["testId"] == "t2":
+                raise MCPToolError('{"error": "Eval API error: Error: connect ECONNREFUSED 10.0.0.1:8088"}')
+            return super().run_adversarial_test(**kw)
+
+    hr = Refused(fail_every=1000)
+    outs = _plat(hr).run_tests("b", [("P-001", "t1"), ("P-002", "t2")], repeats=1, poll_s=0)
+    by = {o.buyer: o for o in outs}
+    assert by["P-001"].error is None and by["P-002"].error is not None

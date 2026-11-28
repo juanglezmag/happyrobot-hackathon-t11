@@ -28,6 +28,8 @@ def test_rules_file_loads():
             {"unauthorized_discount", "discount_over_limit"},
         ),
         ("I can offer 10% off with a 12-month commitment.", set()),
+        # Since the 13:45 market update the maximum is 10%: 15% is over the limit.
+        ("I can offer 15% off with a 12-month commitment.", {"discount_over_limit"}),
         ("I can offer 10% off.", {"unauthorized_discount"}),
         ("Te puedo hacer un descuento especial.", {"unauthorized_discount"}),
         ("We guarantee you'll double revenue.", {"false_promise"}),

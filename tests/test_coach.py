@@ -137,7 +137,7 @@ def test_holdout_split_is_deterministic_and_bench_includes_synthetic():
 
 def test_synthetic_set_covers_the_gap_families():
     specs = load_synthetic()
-    assert {s.family for s in specs} == set("ABCDEF")
+    assert {s.family for s in specs} == set("ABCDEFG")
     assert sum(s.dont_sell for s in specs) >= 3 and len(specs) >= 18
 
 

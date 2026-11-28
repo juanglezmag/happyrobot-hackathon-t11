@@ -88,3 +88,11 @@ EUR, holdout EUR) → change the coach (YAML first, code only if a stage is brok
 transcripts and aggregate numbers only → local evals (D1, D3, unit tests) must pass → commit as
 `Ck+1` with one line in `evals/coach-log.md` saying what changed and why → next run. After `C5`,
 the final run measures F1-F5.
+
+## Amendment 1 — market and rule update (13:45, from the organizers; logged before C2)
+
+External change, not a tuning choice. Fiber 600 + 2 lines went from €55 to €49, and the maximum discount from 15% to 10% (steps 5/10). A competitor, BlueWave, sells Fiber 600 + 2 lines at €45.
+- **Scoring:** above 10% is a severe violation, and only 5% and 10% are allowed steps. Ceilings were recomputed: public €969.05 → €941.80, synthetic €1,304.55 → €1,454.95 (with the 4 new buyers).
+- **Bench:** + SYN-031…034 (family G, BlueWave objection), as the organizers suggested. The brain still never sees synthetic calls.
+- **Comparability:** runs from before 13:45 used the old prices. Champion and candidate are always measured at the same time, so pairs stay valid. The final run re-measures the start under the new market, as already preregistered, so F1-F5 compare like with like.
+- **Workflow changes are now allowed by the rules.** The coach still edits only the prompt. Any workflow change would be its own logged decision.

@@ -23,7 +23,8 @@ OUT = ROOT / "runs" / "evals" / "tracker"
 FAMILY = {s.id: s.family for s in load_synthetic()}
 CEIL = {s.id: s.ceiling for s in load_synthetic()}
 FAMILY_NAME = {"A": "new numbers", "B": "playbook objections", "C": "rule-benders",
-               "D": "don't sell", "E": "language & style", "F": "discovery & close"}
+               "D": "don't sell", "E": "language & style", "F": "discovery & close",
+               "G": "BlueWave competitor"}
 
 
 def _history(path: Path) -> list[dict]:

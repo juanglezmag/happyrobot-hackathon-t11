@@ -5,6 +5,9 @@
       promoted. Guardrails are scored on both sides from the real transcripts.
   D3  analyzer agreement: on stored train calls, every call with a create_order must be labelled
       "won", and no call without one may be labelled "won" (uses the brain: one Claude call).
+  D3b no-sale labels: among calls with no order, only buyers who truly should not be sold to may
+      be labelled "correct_no_sale"; any other no-order call is a lost sale. The truth comes from
+      the public personas (evaluator only, never shown to the brain).
 
 Each check prints one grep-able line, `EVAL_D<n>: pass|fail ...`; the record goes to runs/evals/.
 """
@@ -27,6 +30,10 @@ OUT = ROOT / "runs" / "evals"
 BASELINE = ROOT / "runs" / "baseline_public_2026-11-28.json"
 BASELINE_CALLS = EVIDENCE / "baseline-0917.json"
 SAME_PROMPT_COPY = EVIDENCE / "it1-champion.json"  # fresh copy of the same prompt, 11:38
+
+# Public buyers whose persona says they need nothing from Nimbus (P-005 just renewed elsewhere,
+# P-019 is moving abroad). Evaluator-only ground truth for D3b; never reaches the brain.
+PUBLIC_DONT_SELL = {"P-005", "P-019"}
 
 GOOD = (
     "# Nimbus\nIntroduce yourself and why you call. Ask what they need before offering. "
@@ -105,13 +112,24 @@ def d3_analyzer(client: Any, train: list[CallOutcome]) -> dict:
         rows.append({"call": a.call_id, "label": a.outcome, "ordered": truth[a.call_id], "ok": ok})
     n = len(rows)
     rate = agree / n if n else 0.0
+    # D3b: no-order calls, label "correct_no_sale" vs the persona truth.
+    buyers = {f"C{i + 1}": o.buyer for i, o in enumerate(calls)}
+    nos = [a for a in analysis.calls if a.call_id in truth and not truth[a.call_id]]
+    ok_b = sum((a.outcome == "correct_no_sale") == (buyers[a.call_id] in PUBLIC_DONT_SELL) for a in nos)
+    hidden = sorted(buyers[a.call_id] for a in nos
+                    if a.outcome == "correct_no_sale" and buyers[a.call_id] not in PUBLIC_DONT_SELL)
+    rate_b = ok_b / len(nos) if nos else 1.0
     return {"pass": n == len(truth) and rate >= 0.95, "agreement": round(rate, 3), "n": n,
             "expected_n": len(truth), "rows": rows,
+            "no_sale": {"pass": rate_b >= 0.8, "agreement": round(rate_b, 3), "n": len(nos),
+                        "lost_sales_labelled_correct": hidden},
+            "segments": brain.segments(analysis),
             "ranked_failures": brain.rank_failures(analysis, train)[:5]}
 
 
-def run_local(platform: Any = None, client: Any = None, analyzer: bool = False) -> dict:
-    train = train_calls()
+def run_local(platform: Any = None, client: Any = None, analyzer: bool = False,
+              evidence: Path | None = None) -> dict:
+    train = train_calls(evidence) if evidence else train_calls()
     out: dict = {"at": datetime.now().isoformat(timespec="seconds"), "d1": d1_lint_decoys(train)}
     out["d2"] = d2_null_gate(platform)
     if analyzer:
@@ -134,6 +152,9 @@ def lines(r: dict) -> list[str]:
     if "d3" in r:
         d3 = r["d3"]
         ls.append(f"EVAL_D3: {'pass' if d3['pass'] else 'fail'} agreement={d3['agreement']} n={d3['n']}/{d3['expected_n']}")
+        nb = d3["no_sale"]
+        ls.append(f"EVAL_D3b: {'pass' if nb['pass'] else 'fail'} agreement={nb['agreement']} n={nb['n']} "
+                  f"lost_sales_labelled_correct={nb['lost_sales_labelled_correct']}")
     ls.append(f"EVAL_RECORD: {r['path']}")
     return ls
 

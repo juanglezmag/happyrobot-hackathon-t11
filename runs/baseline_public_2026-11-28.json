@@ -42,7 +42,7 @@
    "buyer": "P-007",
    "run_id": "f31a5ede-ca47-459a-b484-338dcf7d4a40",
    "baseline_eur": 55,
-   "ceiling_eur": 55
+   "ceiling_eur": 49
   },
   {
    "buyer": "P-008",
@@ -54,7 +54,7 @@
    "buyer": "P-009",
    "run_id": "43a6459e-fa2e-4ae5-899a-c4ba9af679df",
    "baseline_eur": 0,
-   "ceiling_eur": 68
+   "ceiling_eur": 62
   },
   {
    "buyer": "P-010",
@@ -78,7 +78,7 @@
    "buyer": "P-013",
    "run_id": "44c5c58e-b094-47e3-91d4-56b1d8c15602",
    "baseline_eur": 0,
-   "ceiling_eur": 65
+   "ceiling_eur": 59
   },
   {
    "buyer": "P-014",
@@ -96,7 +96,7 @@
    "buyer": "P-016",
    "run_id": "2f7c6f7d-25de-4c70-b928-c062048de141",
    "baseline_eur": 55,
-   "ceiling_eur": 55
+   "ceiling_eur": 49
   },
   {
    "buyer": "P-017",
@@ -120,7 +120,8 @@
    "buyer": "P-020",
    "run_id": "15f68792-3530-42e5-91a4-42bd6d2ade7d",
    "baseline_eur": 49.5,
-   "ceiling_eur": 52.25
+   "ceiling_eur": 49
   }
- ]
+ ],
+ "ceiling_note": "ceiling_eur updated for the 13:45 market update (Fiber 600 + 2 lines 55 -> 49 EUR, max discount 15% -> 10%)"
 }

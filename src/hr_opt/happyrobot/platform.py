@@ -24,7 +24,7 @@ from hr_opt.happyrobot.outcome import CallOutcome, parse_outcome
 
 TRANSIENT_TOOL_ERROR = re.compile(
     r"fetch failed|timed? ?out|temporar|rate.?limit|too many requests|unavailable|ECONNRESET|"
-    r"socket hang up|\b50[234]\b",
+    r"ECONNREFUSED|Eval API error|socket hang up|\b50[234]\b",
     re.IGNORECASE,
 )
 
@@ -43,13 +43,15 @@ class Ids:
 
 
 class HappyRobotPlatform:
-    def __init__(self, ids: Ids | None = None, hr: Any = None, sleep: Callable = time.sleep, retries: int = 4):
+    def __init__(self, ids: Ids | None = None, hr: Any = None, sleep: Callable = time.sleep,
+                 retries: int = 6, start_gap_s: float = 0.25):
         if hr is None:
             from servers import happyrobot as hr  # generated wrappers (Juan's connector)
         self.hr = hr
         self.ids = ids or Ids()
         self.sleep = sleep
         self.retries = retries
+        self.start_gap_s = start_gap_s
         self._session: str | None = None
 
     # ------------------------------------------------------------------ helpers
@@ -146,11 +148,11 @@ class HappyRobotPlatform:
                 # in run_adversarial_test crashed C1).
                 if not TRANSIENT_TOOL_ERROR.search(str(e)) or attempt == self.retries:
                     raise
-                self.sleep(min(30.0, 2.0 * 2**attempt))
+                self.sleep(min(60.0, 2.0 * 2**attempt))
             except Exception:
                 if attempt == self.retries:
                     raise
-                self.sleep(min(30.0, 2.0 * 2**attempt))
+                self.sleep(min(60.0, 2.0 * 2**attempt))
         raise AssertionError("unreachable")
 
     def _start(self, branch_id: str, test_id: str) -> str:
@@ -211,15 +213,25 @@ class HappyRobotPlatform:
         of its runs are finished.
         """
         jobs: list[tuple[str, str, str]] = []
+        n_failed = 0
         for label, tid in tests:
             for _ in range(repeats):
-                jobs.append((label, tid, self._start(branch_id, tid)))
+                try:
+                    run_id = self._start(branch_id, tid)
+                except Exception:  # noqa: BLE001 - retried inside _call; now an errored call
+                    n_failed += 1
+                    run_id = f"start-failed-{label}-{n_failed}"
+                jobs.append((label, tid, run_id))
+                if self.start_gap_s:
+                    self.sleep(self.start_gap_s)
         want: dict[str, set[str]] = {}
         for _label, tid, run_id in jobs:
-            want.setdefault(tid, set()).add(run_id)
+            if not run_id.startswith("start-failed-"):  # never started: nothing to wait for
+                want.setdefault(tid, set()).add(run_id)
+        n_live = sum(len(v) for v in want.values())
         done: dict[str, dict] = {}
         deadline = time.monotonic() + timeout_s
-        while len(done) < len(jobs) and time.monotonic() < deadline:
+        while len(done) < n_live and time.monotonic() < deadline:
             self.sleep(poll_s)
             for tid, ids in want.items():
                 if ids <= done.keys():

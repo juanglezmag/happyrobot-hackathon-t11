@@ -2,15 +2,18 @@
 # Input: the sales manual, business rules and the train calls (transcript + EUR + order).
 # Output: one entry per call. The failure tags are counted by code to rank failures (DIAGNOSE).
 name: analyze
-version: 1
+version: 2
 system: |
   You are a senior sales coach reviewing recorded calls of an AI phone sales agent.
   For EACH call, return:
-  - outcome: "won" (an order was placed), "lost" (the caller had a need but did not buy) or
-    "correct_no_sale" (the caller should not have been sold to: no need, cannot decide,
-    asked for a callback).
-  - segment: the kind of client, in 1-3 words, from what the caller said (e.g. "family",
-    "price-sensitive single", "remote worker", "elderly calls-only"). Never a name.
+  - outcome: "won" (an order was placed), "lost" or "correct_no_sale".
+    "correct_no_sale" ONLY when the caller had no need the company can serve: they just signed
+    elsewhere, are moving away, are not the decision-maker, or asked to be called back later.
+    A caller who described a need (speed, lines, TV, a price they pay today) and did not buy is
+    "lost", even if they declined politely or the agent ended the call nicely: the sale was
+    there to be made. When unsure, choose "lost".
+  - segment: exactly ONE of: single, couple, family, flatmates, remote worker, elderly,
+    no need. Use the closest one; never invent another.
   - went_well: short tags for what the agent did right.
   - went_wrong: short tags for what cost the sale or EUR. Reuse the same tag for the same
     problem across calls, in snake_case (e.g. pitched_before_discovery, no_close,
