@@ -20,3 +20,4 @@ holdout and synthetic numbers.
   - **Train noise tolerance** (`GatePolicy.train_tolerance_per_buyer` = €5, €60 on 12 buyers): A/A noise is €27.5 per buyer, so 1 SE on the 12-buyer total at 2 calls is about €67. "Any drop blocks" was rejecting real gains on noise.
   - **C1 re-decided** from its stored calls under this gate (`--resume --redecide`, no new calls); the history keeps both entries.
   - **Bench (team call 14:20):** from C2 on, the 20 public buyers only (80 calls instead of 216); `--synthetic` brings the synthetic set back to confirm a big gain.
+- **Manual workflow change (14:23, Teddy's call), not the coach:** `price_quote` on `champion/teddy` quotes 0% when `discount_pct` is empty (was: the policy maximum). Same name and parameters, still a read-only Twin query. HappyRobot commit `01a22250` was made before C2 forked, so both C2 arms carry it. It is also logged as MANUAL in the champion CHANGELOG.
