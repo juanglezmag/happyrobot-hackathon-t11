@@ -173,3 +173,11 @@ entry does not count as a coach change.
 **Change (principles):** establish the baseline before you prescribe; present the quote as a monthly comparison with what the buyer pays today.
 **Evidence** (champion copy, C1, vs candidate at the same time, 20 public buyers × 2 calls): €534.05 → €636.42 (+€102.38, 7 better, 2 worse, p = 0.047); train +€54.00, holdout +€48.38; conversion 52.5% → 62.5% (21 → 25 orders of 40); price per order €50.86 → €50.91; severe violations 0 → 0.
 **Decision:** promoted by the coach's gate into champion/teddy-c1, then to development (HappyRobot PR #10, deployment `01a22289-d564`).
+
+## Manual tool variants C6, C7 on C5 · NOT PROMOTED · 2026-11-28 15:33
+
+Manual workflow changes, not the coach. Each was A/B-tested against C5 (champion/teddy-c1) at the same time, 20 public buyers × 2 calls.
+- **C6, quote guard** (`price_quote` caps the discount at the policy maximum and rounds down to 5/10): −€103.65 per buyer (2 better, 5 worse); orders 24 → 20 of 40. Not promoted.
+- **C7, clearer price_quote description and parameter guidance:** +€2.15 per buyer (3 better, 2 worse, p = 0.47); orders 21 → 22. No real difference, not promoted.
+
+**Decision:** development stays on C5 for the 16:00 freeze. C5 re-measured at €550.00 and €584.93 per buyer in these two runs, close to its €636.42 promotion result.
