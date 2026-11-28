@@ -193,3 +193,80 @@ def test_freeze_blocks_promotion(tmp_path, monkeypatch):
     )
     assert r["decision"] == "reject" and "freeze" in r["reason"]
     assert not any(e[0] == "promote" for e in plat.events)
+
+
+class _RecordingHR:
+    """Stands in for `servers.happyrobot`: records calls, answers with the shapes the code reads."""
+
+    def __init__(self, prompts: dict[str, str]):
+        self.prompts = dict(prompts)
+        self.calls: list[tuple[str, dict]] = []
+        self._n = 0
+
+    def __getattr__(self, name):
+        def call(**kw):
+            self.calls.append((name, kw))
+            if name == "start_authoring_session":
+                return {"authoring_session_id": "s"}
+            if name == "get_node_schema":
+                return {"current_values": {"prompt": self.prompts[kw["target"]["branch_id"]]}}
+            if name == "create_branch":
+                self._n += 1
+                bid = f"rb{self._n}"
+                self.prompts[bid] = self.prompts[kw["branch_id"]]
+                return {"branch": {"id": bid}}
+            if name == "update_prompt":
+                self.prompts[kw["target"]["branch_id"]] = kw["newMarkdown"]
+                return {}
+            if name == "create_pull_request":
+                return {"pull_request": {"id": "pr1", "source": kw["source_branch_id"]}}
+            if name == "merge_pull_request":
+                src = next(c[1] for c in self.calls if c[0] == "create_pull_request")
+                self.prompts["dev"] = self.prompts[src["source_branch_id"]]
+                return {}
+            if name == "get_deployment_targets":
+                return {"targets": [{"id": "t-dev", "environment": "development"}]}
+            return {}
+
+        return call
+
+
+def test_rollback_restores_the_prompt_on_development_branch():
+    from hr_opt.happyrobot.platform import HappyRobotPlatform, Ids
+
+    hr = _RecordingHR({"dev": "regressed prompt", "old": "good prompt"})
+    plat = HappyRobotPlatform(ids=Ids(dev_branch="dev"), hr=hr)
+    out = plat.rollback("old")
+    names = [c[0] for c in hr.calls]
+    # Forked from development, wrote the old prompt, merged into development, then deployed.
+    fork = next(kw for n, kw in hr.calls if n == "create_branch")
+    assert fork["branch_id"] == "dev"
+    assert names.index("merge_pull_request") < names.index("create_deployment")
+    assert hr.prompts["dev"] == "good prompt"
+    assert out["rollback_branch"] == "rb1"
+
+
+def test_loop_rolls_back_and_next_iteration_starts_from_restored_prompt(tmp_path, monkeypatch):
+    from hr_opt.coach.fake import BASE_PROMPT
+
+    monkeypatch.setattr(loop_mod, "STATE_PATH", tmp_path / "state.json")
+    monkeypatch.setattr(loop_mod, "EVIDENCE_DIR", tmp_path / "ev")
+    monkeypatch.setattr(loop_mod, "append_changelog", lambda *a, **k: None)
+    monkeypatch.setattr(loop_mod, "append_history", lambda e: None)
+    plat = FakePlatform()
+    cfg = loop_mod.CoachConfig(freeze_hhmm="23:59")
+    st = loop_mod.State()
+    quiet = {"log": lambda *_: None}
+    assert loop_mod.run_iteration(plat, FakeBrainClient(), cfg, st, **quiet)["decision"] == (
+        "promote"
+    )
+    # Pretend the promotion was measured far higher than what the champion now delivers.
+    st.champion_record = {k: v + 100.0 for k, v in st.champion_record.items()}
+    r = loop_mod.run_iteration(plat, FakeBrainClient(), cfg, st, **quiet)
+    assert r["decision"] == "rollback", r
+    assert plat.prompts["dev"] == BASE_PROMPT
+    n_forks = sum(e[0] == "fork" for e in plat.events)
+    loop_mod.run_iteration(plat, FakeBrainClient(), cfg, st, **quiet)
+    new_forks = [e[1] for e in plat.events if e[0] == "fork"][n_forks:]
+    # The first fork of the next iteration is the champion copy: it must hold the restored prompt.
+    assert new_forks and plat.prompts[new_forks[0]] == BASE_PROMPT

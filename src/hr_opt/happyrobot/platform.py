@@ -5,7 +5,8 @@ is where the response shapes come from. Shapes are parsed defensively all the sa
 
 Safety rules enforced here, not by convention:
 - Candidates live on `coach/*` branches forked from the champion; development is only written
-  through `promote` / `rollback`.
+  through `promote` / `rollback`, and both go through a PR merge so that development-branch
+  always holds the deployed prompt.
 - Tests always run on the candidate's own branch, never on development-branch.
 """
 
@@ -154,7 +155,7 @@ class HappyRobotPlatform:
         deadline = time.monotonic() + timeout_s
         while len(done) < len(jobs) and time.monotonic() < deadline:
             self.sleep(poll_s)
-            for label, tid, run_id in jobs:
+            for _label, tid, run_id in jobs:
                 if run_id in done:
                     continue
                 for r in self._runs(branch_id, tid):
@@ -209,13 +210,25 @@ class HappyRobotPlatform:
         return {"pull_request_id": pr_id, "deployment": dep}
 
     def rollback(self, champion_branch_id: str) -> dict:
-        """Redeploy a kept champion branch to development (skips the dev branch's head)."""
-        return self.hr.create_deployment(
-            use_case_id=self.ids.workflow,
-            target_id=self.dev_target(),
-            branch_id=champion_branch_id,
-            authoring_session_id=self.session(),
+        """Restore a kept champion's prompt on development-branch, then deploy it.
+
+        Redeploying the old branch alone is not enough: development-branch would keep the
+        regressed prompt, and the next iteration forks its champion and candidate from there.
+        So the rollback goes through the same path as a promotion (fork dev, write the old
+        prompt, commit, PR, merge, deploy): development-branch and the deployment stay equal.
+        """
+        prompt = self.get_prompt(champion_branch_id)
+        stamp = time.strftime("%Y%m%d-%H%M%S")
+        bid = self.fork(self.ids.dev_branch, f"coach/rollback-{stamp}")
+        self.set_prompt(bid, prompt, "coach rollback: restore previous champion prompt")
+        self.commit(bid, f"coach rollback: restore prompt of branch {champion_branch_id}")
+        out = self.promote(
+            bid,
+            "coach rollback",
+            f"Deployed champion regressed against its promotion record. Restores the prompt "
+            f"of champion branch `{champion_branch_id}`.",
         )
+        return {"rollback_branch": bid, **out}
 
 
 def _find_key(obj: Any, key: str, within: str | None = None) -> str | None:
