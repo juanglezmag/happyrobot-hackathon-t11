@@ -147,17 +147,18 @@ def points_and_compare(champion: str) -> tuple[list[dict], list[dict]]:
                 if side == "champion" or kind == "promoted":
                     latest = (f"C{it - 1} {'promoted candidate' if kind == 'promoted' else 'champion copy'}", t)
     compare: list[dict] = []
-    if start_t and latest:
-        now_label, now = latest
+    if start_t:
+        now_label, now = latest if latest else ("not measured yet", None)
         for key, name, fmt in (("public_eur", "Public 20, EUR/month", "eur"),
                                ("synthetic_eur", "Synthetic 30, EUR/month", "eur"),
                                ("orders_per_call", "Avg orders (share of calls that buy)", "pct"),
                                ("price_per_order", "Price per order, EUR", "eur"),
                                ("severe", "Severe violations", "n"),
                                ("soft", "Soft guardrail hits", "n")):
-            a, b = start_t[key], now[key]
+            a, b = start_t[key], (now[key] if now else None)
             compare.append({"metric": key, "name": name, "start": a, "now": b,
-                            "change": round(b - a, 3), "format": fmt, "now_label": now_label,
+                            "change": round(b - a, 3) if b is not None else None, "format": fmt,
+                            "now_label": now_label,
                             "better": "lower" if key in ("severe", "soft") else "higher"})
     return pts, compare
 
