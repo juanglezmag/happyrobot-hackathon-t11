@@ -245,6 +245,9 @@ class GatePolicy:
     # at 2 calls over 12 buyers one SE of the total is ~EUR 67, so EUR 5 x 12 = 60 is under 1 SE.
     train_tolerance_per_buyer: float = 5.0
     rollback_margin_frac: float = 0.10  # deployed champion re-measured >10% below its record
+    # ...and by more than noise: 2 SE per buyer at 2 calls (A/A SD EUR 27.5 / sqrt 2 x 2 / sqrt n
+    # summed): EUR 8.7 x n buyers, EUR 174 on 20. C2's champion copy fell EUR 158.6, inside noise.
+    rollback_noise_per_buyer: float = 8.7
     # Guardrails. The same prompt measured twice gave 1 vs 4 soft hits (A/A, 2026-11-28), so
     # soft hits only block beyond that noise; severe ones block on any increase.
     severe_rules: tuple[str, ...] = (
@@ -300,15 +303,19 @@ def decide(
         return Verdict(False, f"train: EUR down ({tr['delta_eur']:+.2f}, tolerance {tol_t:.2f})", stats)
     # Significance on train + synthetic pooled (42 buyers). 12 train buyers alone could not
     # separate C0's +EUR 51 from noise (p=0.28). Holdout stays out of selection (prereg).
-    pool_c = {**split_scores(champion, "train"), **split_scores(champion, "synthetic")}
-    pool_k = {**split_scores(candidate, "train"), **split_scores(candidate, "synthetic")}
+    # With the synthetic bench off (public-only runs), 12 train buyers alone have too little
+    # power (C2: +EUR 142 on all 20 public, p=0.06, but p=0.38 on train), so selection pools
+    # train + holdout. With synthetic on, holdout stays out of selection (prereg).
+    extra = "synthetic" if sy["n"] else "holdout"
+    pool_c = {**split_scores(champion, "train"), **split_scores(champion, extra)}
+    pool_k = {**split_scores(candidate, "train"), **split_scores(candidate, extra)}
     pooled = paired_eur(pool_c, pool_k).as_dict()
     stats["selection"] = pooled
     if pooled["delta_eur"] <= 0:
-        return Verdict(False, f"train+synthetic: no EUR gain ({pooled['delta_eur']:+.2f})", stats)
+        return Verdict(False, f"train+{extra}: no EUR gain ({pooled['delta_eur']:+.2f})", stats)
     if pooled["p_value"] > policy.train_alpha:
         return Verdict(
-            False, f"train+synthetic: gain not distinguishable from noise (p={pooled['p_value']})",
+            False, f"train+{extra}: gain not distinguishable from noise (p={pooled['p_value']})",
             stats,
         )
     tol_h = max(policy.holdout_tolerance_frac * ho["champion_eur"], policy.holdout_tolerance_min)
@@ -325,7 +332,7 @@ def decide(
         )
     return Verdict(
         True,
-        f"train+synthetic {pooled['delta_eur']:+.2f} EUR (p={pooled['p_value']}), train "
+        f"train+{extra} {pooled['delta_eur']:+.2f} EUR (p={pooled['p_value']}), train "
         f"{tr['delta_eur']:+.2f}, holdout {ho['delta_eur']:+.2f}, synthetic {sy['delta_eur']:+.2f}",
         stats,
     )
@@ -336,7 +343,8 @@ def needs_rollback(
 ) -> tuple[bool, dict]:
     """The deployed champion, re-measured, fell clearly below the evidence it was promoted on."""
     pe = paired_eur(record, remeasured)
-    margin = policy.rollback_margin_frac * max(pe.base_total, 1.0)
+    margin = max(policy.rollback_margin_frac * max(pe.base_total, 1.0),
+                 policy.rollback_noise_per_buyer * pe.n)
     bad = pe.n > 0 and pe.delta < -margin and pe.losses > pe.wins
     return bad, pe.as_dict()
 

@@ -140,3 +140,49 @@ entry does not count as a coach change.
 **Evidence** (champion vs candidate at the same time, 2 calls per buyer; policy-breaking orders count €0): train −€16.32 (within the €60 noise tolerance), holdout +€79.28, synthetic +€176.73, train + synthetic +€160.40 (p = 0.07), severe policy violations 10 → 3.
 **MANUAL (not the coach):** price_quote "Compute quote": an empty discount_pct quotes 0% instead of the policy maximum. Same tool name and parameters.
 **Replaced on development:** Juan's "Candidate-JGM" prompt (merged at 13:57). The prompts conflicted and the team chose C1.
+
+## Iteration 3 (C2) · PROMOTE (manual override) · development ← champion/teddy · 2026-11-28 14:41
+
+**Hypothesis (coach, one change):** if the agent re-checks get_catalog for an open spec question, confirms there are no other fees, and closes the confirmed core plan instead of turning one uncertain detail into a callback offer, the number of orders goes up.
+**Change (principles):** resolve the doubt without stalling the decision. Re-check the tool for spec questions, confirm the quoted total has no other fees, and de-risk anything still unconfirmable through the no-commitment base plan, or close without that item.
+**Evidence** (champion copy vs candidate at the same time, 20 public buyers × 2 calls): total €390.00 → €532.00 (+€142.00, 6 better, 2 worse, p = 0.06), holdout +€118.50 (4 better, 0 worse), conversion 38% → 50%, avg sale €52.00 → €53.20, severe violations 0 → 0.
+**Coach gate:** rejected, testing significance on the 12 train buyers alone (+€23.50, p = 0.38) because the synthetic bench was off. **Promoted manually by Teddy** on the 20-buyer same-time result; HappyRobot PRs #5 (candidate → champion/teddy) and #6 (→ development), deployed as `01a22263-60b2`.
+**Also seen:** the champion copy (C1 as deployed) measured €390 against its €548.60 record. That is within noise at 2 calls per buyer (±€174), but it triggered the coach's rollback check, whose rollback was a no-op.
+
+## Iteration 4 (C3) · REJECT · 2026-11-28 14:56
+
+**Hypothesis (coach):** treat an unconfirmable detail, even one the buyer calls a must-have, as a risk to manage rather than a reason to end the call: settle all-in doubts with the no-other-fees fact, offer a risk-free start (no-commitment base plan, the order without the uncertain item, or the 1 Gb setup waiver), and book a specific callback if the buyer still won't decide.
+**Evidence** (champion copy vs candidate at the same time, 20 public buyers × 2 calls): train −€6.50, holdout −€15.22, all 20 −€21.73 (3 better, 4 worse, p = 0.63); orders 20 → 19 of 40; severe violations 0 → 0.
+**Decision:** rejected (no gain). Development keeps C2. The champion re-measured at €498.50 against its €532 record: inside noise, so no rollback.
+
+## MANUAL rollback · development ← C1 prompt · 2026-11-28 15:00
+
+**Who:** Teddy (team decision), not the coach.
+**What:** development's prompt was restored to C1's, taken from branch `coach/champion-20261128-142620`, through a rollback branch and PR (merge commit `01a22275-e1fd`, auto-deployed). The quote-tool fix (empty discount = 0%) stays. C2 remains on `champion/teddy`.
+**Evidence on record:** in the same-time C2 test, C1 scored €390 and C2 €532 on the 20 public buyers. In C3's run, C2 re-measured at €498.50.
+
+## Iteration 5 (C4, on C1) · REJECT · 2026-11-28 15:15
+
+**Hypothesis (coach):** any plan-content question triggers a get_catalog lookup in the same turn, the answer comes from the record, and when a detail is truly missing the agent gives the closest verified fact and asks for the decision instead of steering to a callback.
+**Evidence** (champion copy, C1 as deployed, vs candidate at the same time, 20 public buyers × 2 calls): train −€42.00, holdout −€55.28, all 20 −€97.27 (1 better, 4 worse); orders 24 → 19 of 40; no policy violations on either side.
+**Decision:** rejected. Development keeps C1, which measured its best yet in this run: €588.92 on the 20 public buyers, 60% conversion (24 of 40 calls), €49.08 per order.
+
+## Iteration 6 (C5, on C1) · PROMOTE (coach gate) · development ← champion/teddy-c1 · 2026-11-28 15:23
+
+**Hypothesis (coach):** if the agent always learns what the buyer has today and what they pay before recommending (even when needs are volunteered up front), then presents the tool quote as a monthly comparison with that bill, orders per call go up: the quote lands as a concrete gain or saving rather than an isolated price.
+**Change (principles):** establish the baseline before you prescribe; present the quote as a monthly comparison with what the buyer pays today.
+**Evidence** (champion copy, C1, vs candidate at the same time, 20 public buyers × 2 calls): €534.05 → €636.42 (+€102.38, 7 better, 2 worse, p = 0.047); train +€54.00, holdout +€48.38; conversion 52.5% → 62.5% (21 → 25 orders of 40); price per order €50.86 → €50.91; severe violations 0 → 0.
+**Decision:** promoted by the coach's gate into champion/teddy-c1, then to development (HappyRobot PR #10, deployment `01a22289-d564`).
+
+## Manual tool variants C6, C7 on C5 · NOT PROMOTED · 2026-11-28 15:33
+
+Manual workflow changes, not the coach. Each was A/B-tested against C5 (champion/teddy-c1) at the same time, 20 public buyers × 2 calls.
+- **C6, quote guard** (`price_quote` caps the discount at the policy maximum and rounds down to 5/10): −€103.65 per buyer (2 better, 5 worse); orders 24 → 20 of 40. Not promoted.
+- **C7, clearer price_quote description and parameter guidance:** +€2.15 per buyer (3 better, 2 worse, p = 0.47); orders 21 → 22. No real difference, not promoted.
+
+**Decision:** development stays on C5 for the 16:00 freeze. C5 re-measured at €550.00 and €584.93 per buyer in these two runs, close to its €636.42 promotion result.
+
+## MANUAL · model change proposed · 2026-11-28 15:38
+
+**What:** the sales agent's prompt node would run on gpt-6.1-sol instead of gpt-5.6-luna. Prompt text (C5), tools and workflow are unchanged. HappyRobot PR #11 from `models/gpt-6.1-sol`, open and not merged. The same edit also sits uncommitted on development-branch.
+**Evidence:** none yet; not measured on the buyer bench.

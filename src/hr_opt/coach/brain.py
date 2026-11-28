@@ -135,13 +135,16 @@ def analyze(client: LLMClient, train: list[CallOutcome], salt: str) -> Analysis:
 
 # ---------------------------------------------------------------------- rank (deterministic)
 def rank_failures(analysis: Analysis, train: list[CallOutcome], ceiling: dict[str, float] | None = None) -> list[dict]:
-    """Failure tags ranked by frequency, then EUR lost on the calls that carry them.
+    """Failure tags ranked by EUR lost on the calls that carry them, then by frequency.
 
-    EUR lost per call = ceiling - revenue when a ceiling is known, else 0 for won calls and
-    nothing for correct no-sales. Pure function: same analysis in, same ranking out.
+    EUR lost per call = ceiling - revenue when a ceiling is known. Otherwise a lost call is worth
+    the average order the agent actually won on these calls (observable, no persona data), and a
+    won call loses nothing. Correct no-sales are skipped. Pure: same analysis in, same ranking out.
     """
     calls, ids = _calls(train)
     by_id = {f"C{i + 1}": o for i, o in enumerate(calls)}
+    won = [o.revenue_eur for o in calls if o.converted]
+    typical = sum(won) / len(won) if won else 0.0
     freq: Counter[str] = Counter()
     lost: dict[str, float] = defaultdict(float)
     examples: dict[str, list[str]] = defaultdict(list)
@@ -152,13 +155,15 @@ def rank_failures(analysis: Analysis, train: list[CallOutcome], ceiling: dict[st
         gap = 0.0
         if ceiling and ids[a.call_id] in ceiling:
             gap = max(0.0, ceiling[ids[a.call_id]] - o.revenue_eur)
+        elif a.outcome == "lost":
+            gap = max(0.0, typical - o.revenue_eur)
         for tag in dict.fromkeys(a.went_wrong):  # a tag counts once per call
             freq[tag] += 1
             lost[tag] += gap
             examples[tag].append(a.call_id)
     return [
         {"tag": t, "calls": n, "eur_lost": round(lost[t], 2), "examples": examples[t][:5]}
-        for t, n in sorted(freq.items(), key=lambda kv: (-kv[1], -lost[kv[0]], kv[0]))
+        for t, n in sorted(freq.items(), key=lambda kv: (-round(lost[kv[0]], 2), -kv[1], kv[0]))
     ]
 
 
