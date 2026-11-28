@@ -66,11 +66,12 @@ class HappyRobotPlatform:
 
     # ------------------------------------------------------------------ prompt
     def get_prompt(self, branch_id: str) -> str:
-        out = self.hr.get_node_schema(target=self._target(branch_id), node_id=self.ids.prompt_node)
+        out = self._call(self.hr.get_node_schema, target=self._target(branch_id), node_id=self.ids.prompt_node)
         return out["current_values"]["prompt"]
 
     def set_prompt(self, branch_id: str, prompt_md: str, summary: str) -> None:
-        self.hr.update_prompt(
+        self._call(
+            self.hr.update_prompt,
             target=self._target(branch_id),
             prompt_node_id=self.ids.prompt_node,
             summary=summary[:300],
@@ -80,13 +81,14 @@ class HappyRobotPlatform:
 
     # ------------------------------------------------------------------ branches
     def branches(self) -> list[dict]:
-        return self.hr.get_workflows(workflow_id=self.ids.workflow)["workflow"]["branches"]
+        return self._call(self.hr.get_workflows, workflow_id=self.ids.workflow)["workflow"]["branches"]
 
     def head_commit(self, branch_id: str) -> str:
         return next(b["head_commit_id"] for b in self.branches() if b["id"] == branch_id)
 
     def fork(self, from_branch: str, name: str) -> str:
-        out = self.hr.create_branch(
+        out = self._call(
+            self.hr.create_branch,
             use_case_id=self.ids.workflow,
             branch_id=from_branch,
             name=name,
@@ -107,7 +109,7 @@ class HappyRobotPlatform:
 
     # ------------------------------------------------------------------ tests
     def tests(self, branch_id: str) -> list[dict]:
-        out = self.hr.get_adversarial_tests(useCaseId=self.ids.workflow, branchId=branch_id)
+        out = self._call(self.hr.get_adversarial_tests, useCaseId=self.ids.workflow, branchId=branch_id)
         return out.get("scenarios", [])
 
     def create_test(self, branch_id: str, name: str, persona: str, opening: str) -> str:

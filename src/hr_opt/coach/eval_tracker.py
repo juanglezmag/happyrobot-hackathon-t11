@@ -191,6 +191,7 @@ def buyers_rows(champion: str) -> list[dict]:
             f = cdir / "evidence" / f"it{it}-{side}.json"
             if f.exists():
                 sources.append((f"C{it - 1} {side}", it * 10 + order, f))
+    sources = list({v: (v, o, f) for v, o, f in sources}.values())  # a re-decided iteration once
     rows: list[dict] = []
     from hr_opt.coach.evidence import holdout_labels
 
