@@ -206,11 +206,15 @@ class HappyRobotPlatform:
         repeats: int = 1,
         timeout_s: float = 900,
         poll_s: float = 15,
+        tail_share: float = 0.95,
+        tail_grace_s: float = 120,
     ) -> list[CallOutcome]:
         """Start every (test x repeat) at once, wait for all, return parsed outcomes.
 
         Polls each test once per round (not once per repeat), and stops polling a test once all
-        of its runs are finished.
+        of its runs are finished. Straggler cutoff: once `tail_share` of the runs are finished,
+        the rest get `tail_grace_s` more; any still running then count as errored (timeout),
+        so one stuck call cannot hold the whole evaluation for `timeout_s`.
         """
         jobs: list[tuple[str, str, str]] = []
         n_failed = 0
@@ -231,7 +235,12 @@ class HappyRobotPlatform:
         n_live = sum(len(v) for v in want.values())
         done: dict[str, dict] = {}
         deadline = time.monotonic() + timeout_s
+        tail_deadline: float | None = None
         while len(done) < n_live and time.monotonic() < deadline:
+            if tail_deadline is None and len(done) >= tail_share * n_live:
+                tail_deadline = time.monotonic() + tail_grace_s
+            if tail_deadline is not None and time.monotonic() >= tail_deadline:
+                break
             self.sleep(poll_s)
             for tid, ids in want.items():
                 if ids <= done.keys():
