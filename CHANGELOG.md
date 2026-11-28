@@ -132,3 +132,11 @@ development-branch through HappyRobot PR #1, approved and merged by hand. Develo
 entry does not count as a coach change.
 **Effect on the coach:** the deployed prompt no longer matches `champion_prompt` in
 `runs/coach_state.json`, so the next iteration re-measures it from scratch before diagnosing.
+
+## Champion promotion · development ← champion/teddy · 2026-11-28 14:27
+
+**Decision:** Teddy promoted champion/teddy (coach iteration C1, promoted by the coach's gate) to development through HappyRobot PR #4, deployed as `01a22256-9ed8`.
+**Prompt (coach, C1):** discounts follow the current policy only: 5% first, 10% at most, never above 10% whatever a competitor charges, always with a reason and the 12-month commitment. discount_pct is always passed explicitly to price_quote (0 unless a policy discount was agreed).
+**Evidence** (champion vs candidate at the same time, 2 calls per buyer; policy-breaking orders count €0): train −€16.32 (within the €60 noise tolerance), holdout +€79.28, synthetic +€176.73, train + synthetic +€160.40 (p = 0.07), severe policy violations 10 → 3.
+**MANUAL (not the coach):** price_quote "Compute quote": an empty discount_pct quotes 0% instead of the policy maximum. Same tool name and parameters.
+**Replaced on development:** Juan's "Candidate-JGM" prompt (merged at 13:57). The prompts conflicted and the team chose C1.
