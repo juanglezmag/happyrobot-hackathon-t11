@@ -54,14 +54,14 @@ def test_sandbox_reports_errors_and_truncates(tmp_path):
 
 
 class _FakeClaude:
-    """Scripted stand-in for anthropic.Anthropic: search -> read -> run -> answer."""
+    """Scripted stand-in for anthropic.Anthropic: describe -> describe -> perform -> answer."""
 
     def __init__(self):
         script = "from servers.happyrobot import list_agents\nprint(len(list_agents()))"
         self._turns = [
-            [_tool("1", "search_tools", {"query": "agent"})],
-            [_tool("2", "read_tools", {"names": ["list_agents"]})],
-            [_tool("3", "run_python", {"code": script})],
+            [_tool("1", "describe", {"query": "agent"})],
+            [_tool("2", "describe", {"query": "list_agents"})],
+            [_tool("3", "perform", {"code": script})],
             [SimpleNamespace(type="text", text="There is 1 agent.")],
         ]
         self.seen: list = []
@@ -83,7 +83,7 @@ def test_agent_loop_uses_code_not_direct_mcp(servers, tmp_path):
     agent = CodeModeAgent(CFG, servers_root=servers, workdir=tmp_path / "w", client=fake)
     run = agent.run("How many agents are there?")
     assert run.final_text == "There is 1 agent."
-    assert [s["tool"] for s in run.steps] == ["search_tools", "read_tools", "run_python"]
+    assert [s["tool"] for s in run.steps] == ["describe", "describe", "perform"]
     assert run.steps[2]["output"].strip() == "1"
     assert "def list_agents" in run.steps[1]["output"]
     assert not any(s["error"] for s in run.steps)
@@ -93,9 +93,64 @@ def test_agent_loop_uses_code_not_direct_mcp(servers, tmp_path):
 
 def test_config_from_env(monkeypatch):
     monkeypatch.setenv("HAPPYROBOT_MCP_URL", "https://example.invalid/mcp")
-    monkeypatch.setenv("HAPPYROBOT_API_KEY", "k")
+    monkeypatch.setenv("HAPPYROBOT_MCP_TOKEN", "k")
     cfg = MCPServerConfig.from_env()
     assert cfg.transport == "http" and cfg.headers == {"Authorization": "Bearer k"}
     monkeypatch.delenv("HAPPYROBOT_MCP_URL")
     with pytest.raises(ValueError):
         MCPServerConfig.from_env()
+
+
+def test_api_key_is_exchanged_for_token(monkeypatch):
+    from hr_opt.mcp_bridge import config
+
+    seen = {}
+
+    def fake_exchange(url, key, timeout=30.0):
+        seen.update(url=url, key=key)
+        return "jwt"
+
+    monkeypatch.setattr(config, "exchange_api_key", fake_exchange)
+    monkeypatch.setenv("HAPPYROBOT_MCP_URL", "https://example.invalid/mcp")
+    monkeypatch.delenv("HAPPYROBOT_MCP_TOKEN", raising=False)
+    monkeypatch.setenv("HAPPYROBOT_API_KEY", "sk_live_x")
+    assert MCPServerConfig.from_env().oauth  # key without token URL: fall back to OAuth login
+    monkeypatch.setenv("HAPPYROBOT_MCP_TOKEN_URL", "https://example.invalid/api/mcp/token")
+    cfg = MCPServerConfig.from_env()
+    assert cfg.headers == {"Authorization": "Bearer jwt"}
+    assert seen == {"url": "https://example.invalid/api/mcp/token", "key": "sk_live_x"}
+
+
+def test_no_credentials_means_oauth_login(monkeypatch):
+    for v in ("HAPPYROBOT_MCP_TOKEN", "HAPPYROBOT_API_KEY", "HAPPYROBOT_MCP_TOKEN_URL"):
+        monkeypatch.delenv(v, raising=False)
+    monkeypatch.setenv("HAPPYROBOT_MCP_URL", "https://example.invalid/mcp")
+    cfg = MCPServerConfig.from_env()
+    assert cfg.oauth and not cfg.headers
+
+
+def test_file_token_storage_roundtrip(tmp_path):
+    import anyio
+    from mcp.shared.auth import OAuthToken
+
+    from hr_opt.mcp_bridge.oauth import FileTokenStorage
+
+    store = FileTokenStorage(tmp_path / "sub" / "oauth.json")
+
+    async def go():
+        assert await store.get_tokens() is None
+        await store.set_tokens(OAuthToken(access_token="a", token_type="Bearer"))
+        return await store.get_tokens()
+
+    assert anyio.run(go).access_token == "a"
+    assert (tmp_path / "sub" / "oauth.json").stat().st_mode & 0o777 == 0o600
+
+
+def test_oauth_store_path_survives_cwd_change(monkeypatch, tmp_path):
+    monkeypatch.delenv("HAPPYROBOT_MCP_OAUTH_FILE", raising=False)
+    monkeypatch.setenv("HAPPYROBOT_MCP_URL", "https://example.invalid/mcp")
+    monkeypatch.delenv("HAPPYROBOT_MCP_TOKEN", raising=False)
+    monkeypatch.delenv("HAPPYROBOT_API_KEY", raising=False)
+    env = MCPServerConfig.from_env().to_env()
+    monkeypatch.chdir(tmp_path)
+    assert Path(env["HAPPYROBOT_MCP_OAUTH_FILE"]).is_absolute()

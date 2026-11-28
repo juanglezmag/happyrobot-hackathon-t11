@@ -82,7 +82,7 @@ def render_module(server_name: str, tools: list[dict[str, Any]]) -> str:
     out = [
         f'"""Auto-generated wrappers for MCP server `{server_name}`. Do not edit by hand.',
         "",
-        "Regenerate with: uv run hr-opt mcp sync",
+        "Regenerate with: uv run python -m hr_opt.mcp_bridge.sync",
         '"""',
         "",
         "from __future__ import annotations",
