@@ -127,6 +127,8 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--until", help="keep iterating until HH:MM (local), then stop")
     c.add_argument("--resume", action="store_true",
                    help="finish the latest planned iteration from the runs already on its branches")
+    c.add_argument("--rerun", action="store_true",
+                   help="with --resume: evaluate the planned branches again instead of collecting")
     c.add_argument(
         "--champion",
         help="improve this HappyRobot branch (e.g. champion/teddy) instead of development: forks "
@@ -142,7 +144,8 @@ def main(argv: list[str] | None = None) -> int:
     ev.add_argument("--label", default="start", help="measure: name of the reference point")
     ev.add_argument("--repeats", type=int, default=2)
     ev.add_argument("--recover", help="measure: collect finished runs from this coach/measure-* branch")
-    ev.add_argument("--analyzer", action="store_true", help="also run D3 (one Claude call)")
+    ev.add_argument("--analyzer", action="store_true", help="also run D3/D3b (one Claude call)")
+    ev.add_argument("--evidence", type=Path, help="local: stored evidence file whose train calls D3 analyzes")
     ab = sub.add_parser("ab", help="A/B two HappyRobot branches on the same buyers")
     ab.add_argument("--a", required=True, help="branch name or id (e.g. champion/teddy)")
     ab.add_argument("--b", required=True, help="branch name or id (e.g. champion/juan)")
@@ -176,7 +179,7 @@ def main(argv: list[str] | None = None) -> int:
 
         if not BASELINE_CALLS.exists():
             platform = _platform(False)
-        r = run_local(platform, client, args.analyzer)
+        r = run_local(platform, client, args.analyzer, args.evidence)
         print("\n".join(lines(r)))
         return 0 if all(r[k]["pass"] for k in ("d1", "d2", "d3") if k in r) else 1
     if args.cmd == "analyze":
@@ -216,7 +219,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.resume:
         from hr_opt.coach.loop import resume_iteration
 
-        result = resume_iteration(platform, cfg, state)
+        result = resume_iteration(platform, cfg, state, rerun=args.rerun)
         print(json.dumps({k: result[k] for k in ("decision", "reason") if k in result}))
         return 0
     n = 0

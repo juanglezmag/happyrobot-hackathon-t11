@@ -351,8 +351,10 @@ def _save_plan(it, stamp, champion_prompt, champ_bid, cand_bid, errors, rollback
     }, indent=1, ensure_ascii=False))
 
 
-def resume_iteration(platform: Any, cfg: CoachConfig, state: State | None = None, log=print) -> dict:
-    """Finish the latest planned iteration from the runs already on its two branches."""
+def resume_iteration(platform: Any, cfg: CoachConfig, state: State | None = None, log=print,
+                     rerun: bool = False) -> dict:
+    """Finish the latest planned iteration from the runs already on its two branches, or with
+    `rerun`, evaluate both planned branches again from scratch (same plan, no brain calls)."""
     state = state or State.load()
     plans = sorted(EVIDENCE_DIR.glob("it*-plan.json"), key=lambda p: int(p.name[2:].split("-")[0]))
     if not plans:
@@ -374,9 +376,17 @@ def resume_iteration(platform: Any, cfg: CoachConfig, state: State | None = None
         outs = platform.collect(bid, [(b.label, b.test_id) for b in bench], cfg.repeats)
         return outs, [score(o, by[o.buyer]) for o in outs]
 
-    log(f"[it{it}] resuming from {plans[-1].name}: collecting finished runs")
-    champ_out, champ_scored = collect(plan["champ_bid"])
-    cand_out, cand_scored = collect(plan["cand_bid"])
+    if rerun:
+        log(f"[it{it}] resuming from {plans[-1].name}: re-evaluating both planned branches")
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            fc = pool.submit(evaluate, platform, plan["champ_bid"], cfg)
+            fk = pool.submit(evaluate, platform, plan["cand_bid"], cfg) if plan["cand_bid"] else None
+            _, champ_out, champ_scored = fc.result()
+            cand_out, cand_scored = (fk.result()[1:] if fk else ([], []))
+    else:
+        log(f"[it{it}] resuming from {plans[-1].name}: collecting finished runs")
+        champ_out, champ_scored = collect(plan["champ_bid"])
+        cand_out, cand_scored = collect(plan["cand_bid"])
     return _conclude(platform, cfg, state, it, hyp, diagnosis, candidate, plan["analysis_stats"],
                      plan["champion_prompt"], plan["champ_bid"], plan["cand_bid"], plan["errors"],
                      plan["rollback_due"], champ_out, champ_scored, cand_out, cand_scored, log)

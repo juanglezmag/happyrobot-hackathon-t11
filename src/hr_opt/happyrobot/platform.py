@@ -12,6 +12,7 @@ Safety rules enforced here, not by convention:
 
 from __future__ import annotations
 
+import re
 import time
 from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
@@ -19,6 +20,13 @@ from dataclasses import dataclass
 from typing import Any
 
 from hr_opt.happyrobot.outcome import CallOutcome, parse_outcome
+
+
+TRANSIENT_TOOL_ERROR = re.compile(
+    r"fetch failed|timed? ?out|temporar|rate.?limit|too many requests|unavailable|ECONNRESET|"
+    r"socket hang up|\b50[234]\b",
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True)
@@ -132,8 +140,13 @@ class HappyRobotPlatform:
         for attempt in range(self.retries + 1):
             try:
                 return fn(**kw)
-            except MCPToolError:
-                raise
+            except MCPToolError as e:
+                # A tool error is usually permanent (bad id, refused action) and is not retried,
+                # unless the server says its own upstream call failed (2026-11-28: "fetch failed"
+                # in run_adversarial_test crashed C1).
+                if not TRANSIENT_TOOL_ERROR.search(str(e)) or attempt == self.retries:
+                    raise
+                self.sleep(min(30.0, 2.0 * 2**attempt))
             except Exception:
                 if attempt == self.retries:
                     raise

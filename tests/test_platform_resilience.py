@@ -91,3 +91,16 @@ def test_collect_ignores_runs_from_other_branches():
     outs = _plat(hr).collect("b", [("P-001", "t1")], repeats=2)
     assert [o.run_id for o in outs if o.error is None] == ["tm1"]
     assert sum(o.error is not None for o in outs) == 1  # the missing second run is reported, not borrowed
+
+
+def test_server_side_fetch_failures_are_retried():
+    class Fetchy(FlakyHR):
+        def run_adversarial_test(self, **kw):
+            self.n += 1
+            if self.n == 1:
+                raise MCPToolError("fetch failed")  # the server's own upstream call failed
+            return super().run_adversarial_test(**kw)
+
+    hr = Fetchy(fail_every=1000)
+    outs = _plat(hr).run_tests("b", [("P-001", "t1")], repeats=1, poll_s=0)
+    assert len(outs) == 1 and outs[0].error is None
