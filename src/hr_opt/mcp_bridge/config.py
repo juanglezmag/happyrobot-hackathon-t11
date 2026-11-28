@@ -84,4 +84,8 @@ class MCPServerConfig:
             f"{prefix}_URL": self.url or "",
             f"{prefix}_COMMAND": shlex.join(self.command),
         }
+        if self.oauth:
+            from hr_opt.mcp_bridge.oauth import store_path
+
+            out["HAPPYROBOT_MCP_OAUTH_FILE"] = str(store_path())
         return out

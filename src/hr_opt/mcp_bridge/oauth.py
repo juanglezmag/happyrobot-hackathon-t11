@@ -93,12 +93,15 @@ def _wait_for_callback(timeout: float) -> dict[str, str]:
     return got
 
 
+def store_path() -> Path:
+    """Absolute token file path, so subprocesses with another cwd find the same login."""
+    return Path(os.environ.get("HAPPYROBOT_MCP_OAUTH_FILE") or DEFAULT_STORE).resolve()
+
+
 def build_provider(
     server_url: str, *, interactive: bool, store: Path | None = None
 ) -> OAuthClientProvider:
-    storage = FileTokenStorage(
-        store or Path(os.environ.get("HAPPYROBOT_MCP_OAUTH_FILE", "") or DEFAULT_STORE)
-    )
+    storage = FileTokenStorage(store or store_path())
     metadata = OAuthClientMetadata(
         client_name="hr-opt",
         redirect_uris=[REDIRECT_URI],

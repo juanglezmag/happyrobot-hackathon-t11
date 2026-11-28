@@ -144,3 +144,13 @@ def test_file_token_storage_roundtrip(tmp_path):
 
     assert anyio.run(go).access_token == "a"
     assert (tmp_path / "sub" / "oauth.json").stat().st_mode & 0o777 == 0o600
+
+
+def test_oauth_store_path_survives_cwd_change(monkeypatch, tmp_path):
+    monkeypatch.delenv("HAPPYROBOT_MCP_OAUTH_FILE", raising=False)
+    monkeypatch.setenv("HAPPYROBOT_MCP_URL", "https://example.invalid/mcp")
+    monkeypatch.delenv("HAPPYROBOT_MCP_TOKEN", raising=False)
+    monkeypatch.delenv("HAPPYROBOT_API_KEY", raising=False)
+    env = MCPServerConfig.from_env().to_env()
+    monkeypatch.chdir(tmp_path)
+    assert Path(env["HAPPYROBOT_MCP_OAUTH_FILE"]).is_absolute()
