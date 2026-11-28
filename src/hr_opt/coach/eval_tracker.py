@@ -43,6 +43,7 @@ def _sum(rows, split=None, field="eur"):
 
 def _iteration_rows(label_prefix: str, hist_path: Path, ev_dir: Path, version_of) -> tuple[list[dict], list[dict]]:
     its, fams = [], []
+    seen: set = set()
     for e in _history(hist_path):
         d = e.get("decision") or {}
         st = d.get("stats") or {}
@@ -53,7 +54,8 @@ def _iteration_rows(label_prefix: str, hist_path: Path, ev_dir: Path, version_of
         vs = st.get("violations") or {}
         ranked = an.get("ranked_failures") or []
         row = {
-            "run": f"{label_prefix}{it}",
+            "run": (f"{label_prefix}{it - 1 if label_prefix == 'C' else it}"
+                    + (" re-decided" if it in seen else "")),
             "version": version_of(it),
             "decision": d.get("kind", ""),
             "reason": d.get("reason", ""),
@@ -75,6 +77,7 @@ def _iteration_rows(label_prefix: str, hist_path: Path, ev_dir: Path, version_of
         if row["public_champion"] is not None and row["public_candidate"] is not None:
             row["public_delta"] = round(row["public_candidate"] - row["public_champion"], 2)
         its.append(row)
+        seen.add(it)
         for side, rows in (("champion", champ), ("candidate", cand)):
             acc: dict[str, float] = defaultdict(float)
             reps: dict[str, set] = defaultdict(set)
@@ -161,6 +164,7 @@ def points_and_compare(champion: str) -> tuple[list[dict], list[dict]]:
                             "change": round(b - a, 3) if b is not None else None, "format": fmt,
                             "now_label": now_label,
                             "better": "lower" if key in ("severe", "soft") else "higher"})
+    pts = list({p["point"]: p for p in pts}.values())  # a re-decided iteration keeps its last kind
     return pts, compare
 
 
