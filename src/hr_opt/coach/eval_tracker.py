@@ -279,10 +279,19 @@ def build(champion: str) -> tuple[list[dict], list[dict], list[dict]]:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--champion", default="champion/teddy")
+    ap.add_argument("--also", action="append", default=[],
+                    help="later champion branches whose iterations continue the same numbering")
     args = ap.parse_args()
     it, fam, bars = build(args.champion)
     pts, cmp_ = points_and_compare(args.champion)
     buyers = buyers_rows(args.champion)
+    for extra in args.also:  # e.g. champion/teddy-c1 after the 15:00 rollback to C1
+        slug = re.sub(r"[^A-Za-z0-9_.-]+", "_", extra)
+        cdir = ROOT / "runs" / "champions" / slug
+        its2, fams2 = _iteration_rows("C", cdir / "history.jsonl", cdir / "evidence", lambda i: f"C{i - 1}")
+        it += its2
+        fam += fams2
+        buyers += [b for b in buyers_rows(extra) if b["version"] not in ("Scorer 09:17", "Start")]
     OUT.mkdir(parents=True, exist_ok=True)
     for name, rows in (("eval_iterations", it), ("eval_families", fam), ("eval_bars", bars),
                        ("eval_points", pts), ("eval_compare", cmp_), ("eval_buyers", buyers)):
