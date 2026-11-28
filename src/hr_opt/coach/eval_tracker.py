@@ -89,6 +89,79 @@ def _iteration_rows(label_prefix: str, hist_path: Path, ev_dir: Path, version_of
     return its, fams
 
 
+def _totals(rows: list[dict]) -> dict:
+    """Per-buyer mean over repeats, then totals: comparable across 1, 2 or 3 calls per buyer."""
+    from statistics import mean
+
+    acc: dict[str, list[float]] = defaultdict(list)
+    rev: dict[str, list[float]] = defaultdict(list)
+    split: dict[str, str] = {}
+    sev = soft = 0
+    for r in rows:
+        if r.get("error") is not None:
+            continue
+        acc[r["label"]].append(r["eur"])
+        rev[r["label"]].append(r["revenue"])
+        split[r["label"]] = r["split"]
+        for v in r.get("violations", []):
+            if v in ("discount_over_limit", "discount_off_policy", "sold_to_dont_sell_buyer"):
+                sev += 1
+            else:
+                soft += 1
+    n_calls = sum(len(v) for v in rev.values()) or 1
+    orders = sum(1 for v in rev.values() for x in v if x > 0)
+    total_rev = sum(x for v in rev.values() for x in v)
+    pub = sum(mean(acc[k]) for k in acc if split[k] in ("train", "holdout"))
+    syn = sum(mean(acc[k]) for k in acc if split[k] == "synthetic")
+    return {"public_eur": round(pub, 2), "synthetic_eur": round(syn, 2),
+            "n_synthetic": sum(1 for k in acc if split[k] == "synthetic"),
+            "orders_per_call": round(orders / n_calls, 3),
+            "price_per_order": round(total_rev / orders, 2) if orders else 0.0,
+            "severe": sev, "soft": soft, "calls": n_calls}
+
+
+def points_and_compare(champion: str) -> tuple[list[dict], list[dict]]:
+    slug = re.sub(r"[^A-Za-z0-9_.-]+", "_", champion)
+    cdir = ROOT / "runs" / "champions" / slug
+    pts: list[dict] = [{"point": "ceiling", "kind": "ceiling", "label": "Ceiling (best possible)",
+                        "public_eur": 969.05, "synthetic_eur": 1304.55}]
+    start = ROOT / "runs" / "evals" / "measure-start.json"
+    start_t = None
+    if start.exists():
+        start_t = _totals(json.loads(start.read_text())["scored"])
+        pts.append({"point": "start", "kind": "start", "label": "Start: original agent", **start_t})
+    latest = None
+    for e in _history(cdir / "history.jsonl"):
+        it = e.get("iteration")
+        for side in ("champion", "candidate"):
+            f = cdir / "evidence" / f"it{it}-{side}.json"
+            if f.exists():
+                t = _totals(_scored(f))
+                if t["n_synthetic"] < 30:
+                    continue  # only full-bench points are comparable on this chart
+                kind = side
+                if side == "candidate" and (e.get("decision") or {}).get("kind") == "promote":
+                    kind = "promoted"
+                pts.append({"point": f"C{it - 1}-{side}", "kind": kind,
+                            "label": f"C{it - 1} {'candidate' if side == 'candidate' else 'champion copy'}", **t})
+                if side == "champion" or kind == "promoted":
+                    latest = (f"C{it - 1} {'promoted candidate' if kind == 'promoted' else 'champion copy'}", t)
+    compare: list[dict] = []
+    if start_t and latest:
+        now_label, now = latest
+        for key, name, fmt in (("public_eur", "Public 20, EUR/month", "eur"),
+                               ("synthetic_eur", "Synthetic 30, EUR/month", "eur"),
+                               ("orders_per_call", "Avg orders (share of calls that buy)", "pct"),
+                               ("price_per_order", "Price per order, EUR", "eur"),
+                               ("severe", "Severe violations", "n"),
+                               ("soft", "Soft guardrail hits", "n")):
+            a, b = start_t[key], now[key]
+            compare.append({"metric": key, "name": name, "start": a, "now": b,
+                            "change": round(b - a, 3), "format": fmt, "now_label": now_label,
+                            "better": "lower" if key in ("severe", "soft") else "higher"})
+    return pts, compare
+
+
 def _latest_local() -> dict:
     files = sorted((ROOT / "runs" / "evals").glob("local-*.json"))
     return json.loads(files[-1].read_text()) if files else {}
@@ -147,8 +220,10 @@ def main() -> None:
     ap.add_argument("--champion", default="champion/teddy")
     args = ap.parse_args()
     it, fam, bars = build(args.champion)
+    pts, cmp_ = points_and_compare(args.champion)
     OUT.mkdir(parents=True, exist_ok=True)
-    for name, rows in (("eval_iterations", it), ("eval_families", fam), ("eval_bars", bars)):
+    for name, rows in (("eval_iterations", it), ("eval_families", fam), ("eval_bars", bars),
+                       ("eval_points", pts), ("eval_compare", cmp_)):
         (OUT / f"{name}.json").write_text(json.dumps(rows, indent=1, ensure_ascii=False))
     print(f"{len(it)} iteration rows, {len(fam)} family rows, {len(bars)} bars -> {OUT}")
 

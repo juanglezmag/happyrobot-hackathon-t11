@@ -134,7 +134,11 @@ def main(argv: list[str] | None = None) -> int:
     an.add_argument("--mock", action="store_true")
     an.add_argument("--champion", help="analyze this HappyRobot branch instead of development")
     ev = sub.add_parser("evals", help="evals of the coach itself (evals/coach-prereg.md)")
-    ev.add_argument("which", choices=["local"], help="local: decoys D1-D3, free or nearly free")
+    ev.add_argument("which", choices=["local", "measure"],
+                    help="local: decoys D1-D3, free or nearly free; measure: one branch on the full bench")
+    ev.add_argument("--source", help="measure: HappyRobot branch to copy and measure")
+    ev.add_argument("--label", default="start", help="measure: name of the reference point")
+    ev.add_argument("--repeats", type=int, default=2)
     ev.add_argument("--analyzer", action="store_true", help="also run D3 (one Claude call)")
     ab = sub.add_parser("ab", help="A/B two HappyRobot branches on the same buyers")
     ab.add_argument("--a", required=True, help="branch name or id (e.g. champion/teddy)")
@@ -149,6 +153,12 @@ def main(argv: list[str] | None = None) -> int:
 
         platform = _platform(args.mock)
         print(report(run_ab(platform, args.a, args.b, args.repeats, args.synthetic)))
+        return 0
+    if args.cmd == "evals" and args.which == "measure":
+        from hr_opt.coach.measure import measure
+
+        r = measure(_platform(False), args.source, args.label, args.repeats)
+        print(f"MEASURE: {args.label} source={args.source} all={r['metrics'].get('all')} -> {r['path']}")
         return 0
     if args.cmd == "evals":
         from hr_opt.coach.coach_evals import lines, run_local
