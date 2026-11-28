@@ -28,3 +28,4 @@ holdout and synthetic numbers.
   - **Rollback only beyond noise** (`needs_rollback`): the drop must exceed both 10% and 2 SE of noise (€8.7 per buyer, €174 on 20). C2's champion copy (−€158.60) was inside noise. A rollback that would write the same prompt is skipped instead of crashing on "no changes to commit".
   - Local: D1 6/6, D2 not promoted, tests green.
 - **C3 (14:56): REJECT.** −€21.73 on the 20 public buyers (3 better, 4 worse, p = 0.63). C3 was a stronger version of C2's idea and brought nothing more. The C2 champion re-measured at €498.50 against its €532 record, inside noise, so no rollback. Development stays on C2.
+- **C4 (14:58)** runs with no new coach change, to save time before the freeze. It builds on the lessons from the C3 rejection. Runs alongside the synthetic check.
