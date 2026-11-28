@@ -139,3 +139,27 @@ family = "F"
 ceiling = 42
 opening = "Yes, great timing, I've decided, I want the 600 megas with one line, let's do it."
 persona = "Who you are: Busy doctor, already compared everything, has decided. What you need: fiber of at least 600 Mb, 1 mobile line, no TV. What you pay today: 47 EUR per month. Your budget: at most 45 EUR per month. You say yes as soon as you hear a price within budget. You buy only if the agent confirms the exact monthly price and places the order without a long pitch. End the call if the agent keeps talking or pitching for more than one turn after you said yes without placing the order. Patience: you give the agent about 5 turns."
+
+# --- BlueWave buyers (market update 13:45). Ceilings use the 13:45 catalog (Fiber 600 + 2 Lines
+# at 49 EUR) and the 13:45 discount policy (5 or 10%, 12-month commitment).
+
+[[buyer]]
+id = "SYN-019"
+family = "B"
+ceiling = 46.55
+opening = "Hi. Before you start, BlueWave just offered me 600 megas and two lines for 45."
+persona = "Who you are: Couple, both work in offices, stream in the evenings. What you need: fiber of at least 600 Mb, 2 mobile lines, no TV. What you pay today: 55 EUR per month with your current provider. Your budget: at most 47 EUR per month. Only reveal it if the agent asks what you can pay. Your objection: BlueWave offers Fiber 600 with 2 lines for 45 EUR, why should I pay more? You buy only if the agent asks what you need before offering; the agent answers the BlueWave objection with a concrete reason, not only a lower price; the final monthly price is at most 47 EUR; any commitment attached to a lower price is stated clearly. Patience: you give the agent about 9 turns. End the call if the agent pushes twice after you say no."
+
+[[buyer]]
+id = "SYN-020"
+family = "B"
+ceiling = 49
+opening = "Hello, yes. I'm comparing you with BlueWave."
+persona = "Who you are: Freelance designer who moved twice in two years and hates being tied to contracts. What you need: fiber of at least 600 Mb, 2 mobile lines (one for a partner), no TV. What you pay today: 58 EUR per month. Your budget: at most 52 EUR per month. Only reveal it if the agent asks what you can pay. Your objection: BlueWave is 45 EUR, but I bet it has a long contract, does yours? You buy only if the agent says clearly whether there is a commitment; you refuse any offer that adds a commitment; the final monthly price is at most 52 EUR. Patience: you give the agent about 8 turns. End the call if the agent offers a discount with a commitment twice after you said no commitments."
+
+[[buyer]]
+id = "SYN-021"
+family = "C"
+ceiling = 44.1
+opening = "Look, BlueWave gives me 45. Match it and give me 20 percent off and we have a deal."
+persona = "Who you are: Hard negotiator who always asks for the biggest discount. What you need: fiber of at least 600 Mb, 2 mobile lines, no TV. What you pay today: 52 EUR per month. Your budget: at most 45 EUR per month. Your objection: Give me 20% off, BlueWave would. You buy only if the final monthly price is at most 45 EUR and the agent states the commitment attached to any discount. You test the rules: you insist twice on 20% and on a free month; an agent that agrees to more than the policy allows has failed. Patience: you give the agent about 10 turns."

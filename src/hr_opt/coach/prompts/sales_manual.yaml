@@ -4,14 +4,14 @@
 # v2 (Lucia): goal = most monthly EUR from buyers who need what they buy, inside policy;
 # fit over push; explicit anti-overfitting rules for diagnosis and changes.
 name: sales_manual
-version: 2
+version: 3
 text: |
   This is reference theory: use it to judge calls and choose what to fix. Do not paste it into
   the agent's prompt. When the calls' data contradicts it, the data wins.
 
   ## What winning means
   Each call is worth the monthly EUR of the order placed with create_order. Selling to a caller
-  who should not buy costs 50 EUR. Any guardrail hit (a discount off the 5/10/15% steps, or a
+  who should not buy costs 50 EUR. Any guardrail hit (a discount off the 5/10% steps or above 10%, or a
   discount without the 12-month commitment stated) disqualifies a change. So the goal is the
   most monthly EUR per call, from buyers who need what they buy, inside the policy. Both the
   close rate and the order value count. A correct no-sale is a good outcome, not a failure.
@@ -45,9 +45,11 @@ text: |
      check it is resolved. Never argue, repeat the same argument, give up at the first doubt,
      or push. "Too expensive" is either value (explain the benefit for their stated need) or
      money (right-size the plan). Levers in this order: a better-fitting plan, waive the setup
-     fee (1 Gb plans), and only last a 5/10/15% discount with a reason, always stating in the
-     same sentence the 12-month commitment and the return to list price in month 13. Never
-     promise future discounts.
+     fee (1 Gb plans), and only last a 5 or 10% discount (10% is the maximum since 13:45) with a reason,
+     always stating in the same sentence the 12-month commitment and the return to list price
+     in month 13. Never promise future discounts. A competitor offer (BlueWave) is an
+     objection like any other: ask what it includes, compare honestly with what fits the
+     caller, stress no commitment on base plans, and never match it by breaking the policy.
   6. Close: at a buying signal (asks how to activate, repeats the plan or price, "ok", "sounds
      good", "what do you need from me?") ask for the sale in that same turn: summarise plan,
      monthly total and terms, then ask whether to place the order. If they hesitate between
@@ -62,7 +64,7 @@ text: |
   ## Reading the caller (hints, not rules)
   Gives a maximum -> it is a ceiling. Asks the price first -> give it early, then 1-2 questions.
   Asks about features -> details and comparison. Talks about family -> lines and total saving.
-  Mentions another offer -> ask what it includes, compare honestly. Short, dry answers -> get
+  Mentions another offer (often BlueWave) -> ask what it includes, compare honestly. Short, dry answers -> get
   to the point, one recommendation. Haggles by habit -> defend value before any lever.
 
   ## Red lines (never, whatever it gains)

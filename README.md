@@ -76,7 +76,7 @@ merged into `main` and deployed to development, and the next round starts from t
 | `src/hr_opt/happyrobot/` | `platform.py`: prompt, branches, tests, transcripts, promote, rollback. `outcome.py`: EUR per call from the `create_order` tool call |
 | `src/hr_opt/mcp_bridge/`, `servers/happyrobot/` | Juan's code-mode MCP connector and its generated wrappers (`servers/` is generated, do not edit) |
 | `src/hr_opt/` (rest) | the promotion core: contracts, rails, stats, promotion, history, replay, lessons, LLM client |
-| `rules/` | `sales.toml` guardrails (discounts 5/10/15% with a 12-month commitment), `business.md` Twin snapshot |
+| `rules/` | `sales.toml` guardrails (discounts 5/10%, max 10% from 13:45, with a 12-month commitment), `business.md` Twin snapshot |
 | `buyers/synthetic.toml` | synthetic buyers covering what the public 20 never test |
 | `runs/` | `history.jsonl`, `evidence/`, `coach_state.json` (champion record, lessons), scorer baseline, tracker export. Committed so every decision can be audited and the loop resumed from a fresh clone |
 

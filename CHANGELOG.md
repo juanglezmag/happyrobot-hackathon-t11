@@ -132,3 +132,17 @@ development-branch through HappyRobot PR #1, approved and merged by hand. Develo
 entry does not count as a coach change.
 **Effect on the coach:** the deployed prompt no longer matches `champion_prompt` in
 `runs/coach_state.json`, so the next iteration re-measures it from scratch before diagnosing.
+
+## Manual test (human, not a coach decision) · 2026-11-28 13:15
+
+**What:** Lucia applied her sales-manual ideas by hand on HappyRobot branch `manual/lucia`
+(forked from `champion/lucia`, never merged or deployed): habits and pain point in discovery,
+close on buying signals, no-commitment plan for commitment-averse buyers, close what is certain
+before offering a callback. Tested once on the 20 public buyers.
+**Result:** 530 EUR/month, 10 orders, against 619.30 EUR and 12 orders for the deployed prompt
+(it1 candidate, measured in the morning). The catalog promo (Fiber 600 + 2 Lines 55 -> 49 EUR)
+applied during the test, so the two runs are not fully comparable. The no-commitment offer won
+P-009 (62 EUR); the agent still offered callbacks on unanswerable questions and lost P-002, P-010,
+P-013, P-016; in P-010 it claimed the price included VAT and the router, which the catalog does
+not say.
+**Effect on the coach:** none. Development-branch and `champion/lucia` were not changed.

@@ -58,6 +58,24 @@ uv run pytest                               # must stay green
 - If you're not sure how someone wants a piece built, interview them first (one question at a
   time), then write the code and the tests.
 
+## Organizer update (13:45)
+
+- **Market:** BlueWave sells Fiber 600 + 2 lines at 45 EUR. Nimbus dropped that plan from 55 to
+  49 EUR (already in the catalog). Some buyers now mention BlueWave. The leaderboard re-scores
+  every team with those buyers from the 13:45 round; our own 20 public tests still play the
+  morning buyers, so practise the objection with synthetic buyers (SYN-019 to SYN-021).
+- **Discounts:** maximum 10% (steps of 5 or 10%), with a reason and a 12-month commitment. 15%
+  is now a violation (`rules/sales.toml` flags it).
+- **Workflow changes are allowed** (new tools, code nodes, extra logic) on four conditions:
+  1. Keep the main path as it is: web call -> sales agent -> its prompt. New things go in as tools
+     of the agent or behind its tools, never between the web call and the agent.
+  2. Keep `get_catalog`, `price_quote` and `create_order` with the same names and parameters, and
+     only one `create_order`.
+  3. A sale only counts through `create_order`, at the price from `price_quote`.
+  4. No calls to outside services (no webhooks or external APIs).
+  Test on a branch first, check that the scoring still works with the web call, and log every
+  change in `CHANGELOG.md`.
+
 ## Rules that never bend
 
 - Only the coach changes the sales agent. Humans change the coach. A manual change to the
