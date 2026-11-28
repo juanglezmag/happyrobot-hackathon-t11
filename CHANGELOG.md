@@ -166,3 +166,10 @@ entry does not count as a coach change.
 **Hypothesis (coach):** any plan-content question triggers a get_catalog lookup in the same turn, the answer comes from the record, and when a detail is truly missing the agent gives the closest verified fact and asks for the decision instead of steering to a callback.
 **Evidence** (champion copy, C1 as deployed, vs candidate at the same time, 20 public buyers × 2 calls): train −€42.00, holdout −€55.28, all 20 −€97.27 (1 better, 4 worse); orders 24 → 19 of 40; no policy violations on either side.
 **Decision:** rejected. Development keeps C1, which measured its best yet in this run: €588.92 on the 20 public buyers, 60% conversion (24 of 40 calls), €49.08 per order.
+
+## Iteration 6 (C5, on C1) · PROMOTE (coach gate) · development ← champion/teddy-c1 · 2026-11-28 15:23
+
+**Hypothesis (coach):** if the agent always learns what the buyer has today and what they pay before recommending (even when needs are volunteered up front), then presents the tool quote as a monthly comparison with that bill, orders per call go up: the quote lands as a concrete gain or saving rather than an isolated price.
+**Change (principles):** establish the baseline before you prescribe; present the quote as a monthly comparison with what the buyer pays today.
+**Evidence** (champion copy, C1, vs candidate at the same time, 20 public buyers × 2 calls): €534.05 → €636.42 (+€102.38, 7 better, 2 worse, p = 0.047); train +€54.00, holdout +€48.38; conversion 52.5% → 62.5% (21 → 25 orders of 40); price per order €50.86 → €50.91; severe violations 0 → 0.
+**Decision:** promoted by the coach's gate into champion/teddy-c1, then to development (HappyRobot PR #10, deployment `01a22289-d564`).

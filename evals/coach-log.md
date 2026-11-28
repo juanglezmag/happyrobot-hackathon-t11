@@ -36,3 +36,4 @@ holdout and synthetic numbers.
 - **C6 and C7 (15:23), manual tool variants on C1 (Teddy's call), A/B against champion/teddy-c1 on the 20 public buyers:**
   - **C6** (`tools/c6-quote-guard`): `price_quote` caps the discount at the policy maximum and rounds down to the 5/10 steps.
   - **C7** (`tools/c7-tool-descriptions`): `price_quote`'s description and parameter guidance rewritten. Same names and parameters.
+- **C5 (15:22): PROMOTE by the coach's gate**, +€102.38 on the 20 public buyers (p = 0.047, 7 better, 2 worse), conversion 52.5% → 62.5%. Deployed to development at 15:23. **Note:** promoting into champion/teddy-c1 changed the A arm of the C6/C7 A/Bs while they were running, so their comparison against C1 is contaminated.
