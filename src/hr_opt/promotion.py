@@ -1,6 +1,6 @@
 """Lab: deterministic promotion policy. Claude proposes, this module decides.
 
-Pipeline for N candidates against the current champion (see docs/BRIEF.md T1):
+Pipeline for N candidates against the current champion:
 1. Guardrails first: any rails violation rejects a candidate before conversion matters.
 2. Successive halving on train scenarios over disjoint seed rounds, with accumulated evidence.
 3. Exact McNemar on the finalist's accumulated train evidence. An inconclusive finalist that

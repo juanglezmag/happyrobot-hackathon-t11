@@ -11,10 +11,16 @@ __pycache__/
 .ruff_cache/
 dist/
 
-# Run artifacts (history.jsonl is kept on purpose for the report)
+# Run artifacts. Kept on purpose: the decision log, the evidence the CHANGELOG cites, the
+# scorer baseline, the coach state (champion record, lessons) and the tracker export, so a
+# fresh clone can audit every decision and resume the loop.
 runs/*
 !runs/.gitkeep
 !runs/history.jsonl
+!runs/evidence/
+!runs/baseline_public_*.json
+!runs/coach_state.json
+!runs/tracker/
 
 # Claude Code local overrides
 .claude/settings.local.json

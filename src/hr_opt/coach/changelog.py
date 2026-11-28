@@ -9,7 +9,8 @@ ROOT = Path(__file__).resolve().parents[3]
 CHANGELOG = ROOT / "CHANGELOG.md"
 HEADER = (
     "# CHANGELOG\n\n"
-    "Written by the coach (`hr-opt coach`). Every entry is one decision on the Nimbus sales agent,\n"
+    "Written by the coach (`hr-opt coach`). "
+    "Every entry is one decision on the Nimbus sales agent,\n"
     "with the evidence it was made on. Humans change the coach, never the agent.\n"
 )
 
@@ -34,14 +35,16 @@ def append_changelog(
         f"## Iteration {it} · {decision.kind.value.upper()} · {datetime.now():%Y-%m-%d %H:%M}",
         "",
         f"**Decision:** {decision.reason}",
-        f"**Candidate branch:** `{decision.candidate_id}` · **champion copy:** `{decision.champion_id}`",
+        f"**Candidate branch:** `{decision.candidate_id}` · "
+        f"**champion copy:** `{decision.champion_id}`",
         "",
         "**What the coach found** (from train calls only):",
         f"{diagnosis.summary}",
     ]
     for f in diagnosis.findings:
         lines.append(
-            f"- *{f.pattern}* ({', '.join(f.evidence)}): {f.eur_at_stake} Root cause: {f.root_cause}"
+            f"- *{f.pattern}* ({', '.join(f.evidence)}): {f.eur_at_stake} "
+            f"Root cause: {f.root_cause}"
         )
     lines += ["", "**Change (principles):**"]
     lines += [f"- {c.principle} — {c.why}" for c in candidate.changes]

@@ -88,7 +88,8 @@ def _salt(client: LLMClient, salt: str) -> str | None:
 
 def _call_block(i: int, o: CallOutcome) -> str:
     order = (
-        f"order {o.order.plan_id} extras={o.order.extra_ids or '-'} discount={o.order.discount_pct:g}% "
+        f"order {o.order.plan_id} extras={o.order.extra_ids or '-'} "
+        f"discount={o.order.discount_pct:g}% "
         f"setup_waived={o.order.setup_waived} -> {o.revenue_eur:.2f} EUR/month"
         if o.order
         else "no order (0 EUR)"
@@ -145,7 +146,8 @@ def propose(
         user += (
             "\n\n## Your previous draft was rejected by the generality check\n"
             + "\n".join(f"- {e}" for e in lint_errors)
-            + f"\n\nPrevious draft:\n{previous}\n\nFix these problems and return the full prompt again."
+            + f"\n\nPrevious draft:\n{previous}\n\n"
+            + "Fix these problems and return the full prompt again."
         )
     return structured_call(
         client,

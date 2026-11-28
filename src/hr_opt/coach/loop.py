@@ -220,7 +220,8 @@ def run_iteration(
         if bad and not cfg.dry_run:
             platform.rollback(state.previous_branch)
             state.lessons.append(
-                f"Rolled back it{it - 1}'s champion: re-measured {rb_stats['delta_eur']:+.2f} EUR vs its record"
+                f"Rolled back it{it - 1}'s champion: "
+                f"re-measured {rb_stats['delta_eur']:+.2f} EUR vs its record"
             )
             _record(
                 state,
@@ -292,7 +293,10 @@ def run_iteration(
 
 
 def _pr_body(hyp: Hypothesis, stats: dict) -> str:
-    return f"Coach-generated change.\n\nDiagnosis: {hyp.diagnosis}\n\nChange: {hyp.change}\n\nEvidence: {json.dumps(stats)}"
+    return (
+        f"Coach-generated change.\n\nDiagnosis: {hyp.diagnosis}\n\n"
+        f"Change: {hyp.change}\n\nEvidence: {json.dumps(stats)}"
+    )
 
 
 def _record(
