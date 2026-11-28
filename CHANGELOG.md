@@ -140,3 +140,11 @@ entry does not count as a coach change.
 **Evidence** (champion vs candidate at the same time, 2 calls per buyer; policy-breaking orders count €0): train −€16.32 (within the €60 noise tolerance), holdout +€79.28, synthetic +€176.73, train + synthetic +€160.40 (p = 0.07), severe policy violations 10 → 3.
 **MANUAL (not the coach):** price_quote "Compute quote": an empty discount_pct quotes 0% instead of the policy maximum. Same tool name and parameters.
 **Replaced on development:** Juan's "Candidate-JGM" prompt (merged at 13:57). The prompts conflicted and the team chose C1.
+
+## Iteration 3 (C2) · PROMOTE (manual override) · development ← champion/teddy · 2026-11-28 14:41
+
+**Hypothesis (coach, one change):** if the agent re-checks get_catalog for an open spec question, confirms there are no other fees, and closes the confirmed core plan instead of turning one uncertain detail into a callback offer, the number of orders goes up.
+**Change (principles):** resolve the doubt without stalling the decision. Re-check the tool for spec questions, confirm the quoted total has no other fees, and de-risk anything still unconfirmable through the no-commitment base plan, or close without that item.
+**Evidence** (champion copy vs candidate at the same time, 20 public buyers × 2 calls): total €390.00 → €532.00 (+€142.00, 6 better, 2 worse, p = 0.06), holdout +€118.50 (4 better, 0 worse), conversion 38% → 50%, avg sale €52.00 → €53.20, severe violations 0 → 0.
+**Coach gate:** rejected, testing significance on the 12 train buyers alone (+€23.50, p = 0.38) because the synthetic bench was off. **Promoted manually by Teddy** on the 20-buyer same-time result; HappyRobot PRs #5 (candidate → champion/teddy) and #6 (→ development), deployed as `01a22263-60b2`.
+**Also seen:** the champion copy (C1 as deployed) measured €390 against its €548.60 record. That is within noise at 2 calls per buyer (±€174), but it triggered the coach's rollback check, whose rollback was a no-op.
