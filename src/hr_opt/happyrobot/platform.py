@@ -1,0 +1,236 @@
+"""The coach's hands: HappyRobot operations on top of Juan's MCP connector (`servers.happyrobot`).
+
+Every call below was first exercised by hand through the same MCP tools on 2026-11-28, which
+is where the response shapes come from. Shapes are parsed defensively all the same.
+
+Safety rules enforced here, not by convention:
+- Candidates live on `coach/*` branches forked from the champion; development is only written
+  through `promote` / `rollback`.
+- Tests always run on the candidate's own branch, never on development-branch.
+"""
+
+from __future__ import annotations
+
+import time
+from collections.abc import Callable, Iterable
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from typing import Any
+
+from hr_opt.happyrobot.outcome import CallOutcome, parse_outcome
+
+
+@dataclass(frozen=True)
+class Ids:
+    workflow: str = "01a21eb2-2f68-7a2f-a924-f5b35286c898"
+    dev_branch: str = "01a21eb2-2f6f-7502-8c10-6bf717136da6"
+    web_call_node: str = "01a21eb2-2f8c-75f1-8417-3ea68594dc76"
+    agent_node: str = "01a21eb2-2f8c-75f1-8417-3ea307f9b7a1"
+    prompt_node: str = "01a21eb2-2f8c-75f1-8417-3e9ff0310e82"
+
+
+class HappyRobotPlatform:
+    def __init__(self, ids: Ids | None = None, hr: Any = None, sleep: Callable = time.sleep):
+        if hr is None:
+            from servers import happyrobot as hr  # generated wrappers (Juan's connector)
+        self.hr = hr
+        self.ids = ids or Ids()
+        self.sleep = sleep
+        self._session: str | None = None
+
+    # ------------------------------------------------------------------ helpers
+    def session(self) -> str:
+        if self._session is None:
+            out = self.hr.start_authoring_session(mode="classic")
+            self._session = out["authoring_session_id"]
+        return self._session
+
+    def _target(self, branch_id: str) -> dict:
+        return {"type": "branch", "use_case_id": self.ids.workflow, "branch_id": branch_id}
+
+    # ------------------------------------------------------------------ prompt
+    def get_prompt(self, branch_id: str) -> str:
+        out = self.hr.get_node_schema(target=self._target(branch_id), node_id=self.ids.prompt_node)
+        return out["current_values"]["prompt"]
+
+    def set_prompt(self, branch_id: str, prompt_md: str, summary: str) -> None:
+        self.hr.update_prompt(
+            target=self._target(branch_id),
+            prompt_node_id=self.ids.prompt_node,
+            summary=summary[:300],
+            newMarkdown=prompt_md,
+            authoring_session_id=self.session(),
+        )
+
+    # ------------------------------------------------------------------ branches
+    def branches(self) -> list[dict]:
+        return self.hr.get_workflows(workflow_id=self.ids.workflow)["workflow"]["branches"]
+
+    def head_commit(self, branch_id: str) -> str:
+        return next(b["head_commit_id"] for b in self.branches() if b["id"] == branch_id)
+
+    def fork(self, from_branch: str, name: str) -> str:
+        out = self.hr.create_branch(
+            use_case_id=self.ids.workflow,
+            branch_id=from_branch,
+            name=name,
+            authoring_session_id=self.session(),
+        )
+        bid = _find_key(out, "id", within="branch") or _find_key(out, "branch_id")
+        if not bid:  # fall back to a lookup by name
+            bid = next(b["id"] for b in self.branches() if b["name"] == name)
+        return bid
+
+    def commit(self, branch_id: str, message: str) -> None:
+        self.hr.commit_branch(
+            use_case_id=self.ids.workflow,
+            branch_id=branch_id,
+            message=message[:512],
+            authoring_session_id=self.session(),
+        )
+
+    # ------------------------------------------------------------------ tests
+    def tests(self, branch_id: str) -> list[dict]:
+        out = self.hr.get_adversarial_tests(useCaseId=self.ids.workflow, branchId=branch_id)
+        return out.get("scenarios", [])
+
+    def create_test(self, branch_id: str, name: str, persona: str, opening: str) -> str:
+        test = {
+            "targetUseCaseId": self.ids.workflow,
+            "targetAgentNodePersistentId": self.ids.agent_node,
+            "mode": "whole_run",
+            "seeds": [{"data": {}, "kind": "trigger", "persistent_id": self.ids.web_call_node}],
+            "targetEnvironment": "development",
+            "name": name,
+            "description": "Synthetic buyer (coach bench). Not a scorer test.",
+            "adversarialPrompt": persona,
+            "openingMessage": opening,
+            "maxAdversaryMessages": 16,
+            "timeoutSeconds": 600,
+            "respectBusinessHours": False,
+        }
+        out = self.hr.create_adversarial_test(
+            test=test, branchId=branch_id, authoring_session_id=self.session()
+        )
+        return _find_key(out, "persistent_id") or _find_key(out, "id")
+
+    def _start(self, branch_id: str, test_id: str) -> str:
+        out = self.hr.run_adversarial_test(
+            testId=test_id,
+            useCaseId=self.ids.workflow,
+            branchId=branch_id,
+            respectBusinessHours=False,
+            authoring_session_id=self.session(),
+        )
+        return _find_key(out, "scenarioRunId") or _find_key(out, "id") or ""
+
+    def _runs(self, branch_id: str, test_id: str) -> list[dict]:
+        out = self.hr.get_adversarial_test_runs(
+            testId=test_id, useCaseId=self.ids.workflow, branchId=branch_id
+        )
+        runs = out.get("runs", {})
+        return runs.get("runs", []) if isinstance(runs, dict) else runs
+
+    def transcript(self, run_id: str) -> list[dict]:
+        out = self.hr.view_run(
+            run_id=run_id, use_case_id=self.ids.workflow, action="node", node_id=self.ids.agent_node
+        )
+        return (out.get("transcript") or {}).get("messages", [])
+
+    def run_tests(
+        self,
+        branch_id: str,
+        tests: Iterable[tuple[str, str]],  # (buyer label, test persistent id)
+        repeats: int = 1,
+        timeout_s: float = 900,
+        poll_s: float = 15,
+    ) -> list[CallOutcome]:
+        """Start every (test x repeat) at once, wait for all, return parsed outcomes."""
+        jobs: list[tuple[str, str, str]] = []
+        for label, tid in tests:
+            for _ in range(repeats):
+                jobs.append((label, tid, self._start(branch_id, tid)))
+        done: dict[str, dict] = {}
+        deadline = time.monotonic() + timeout_s
+        while len(done) < len(jobs) and time.monotonic() < deadline:
+            self.sleep(poll_s)
+            for label, tid, run_id in jobs:
+                if run_id in done:
+                    continue
+                for r in self._runs(branch_id, tid):
+                    if r.get("id") == run_id and r.get("status") in (
+                        "completed",
+                        "failed",
+                        "canceled",
+                    ):
+                        done[run_id] = r
+        results: list[CallOutcome] = []
+
+        def fetch(job: tuple[str, str, str]) -> CallOutcome:
+            label, _tid, run_id = job
+            r = done.get(run_id)
+            if not r or r.get("status") != "completed" or not r.get("target_run_id"):
+                return CallOutcome(
+                    buyer=label, run_id=run_id, error=(r or {}).get("status", "timeout")
+                )
+            return parse_outcome(label, self.transcript(r["target_run_id"]), r["target_run_id"])
+
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            results = list(pool.map(fetch, jobs))
+        return results
+
+    # ------------------------------------------------------------------ promote / rollback
+    def dev_target(self) -> str:
+        out = self.hr.get_deployment_targets(use_case_id=self.ids.workflow)
+        targets = out.get("targets") or out.get("deployment_targets") or []
+        return next(t["id"] for t in targets if t.get("environment") == "development")
+
+    def promote(self, branch_id: str, title: str, description: str) -> dict:
+        """PR candidate -> development-branch, merge, deploy development at 100% traffic."""
+        pr = self.hr.create_pull_request(
+            use_case_id=self.ids.workflow,
+            source_branch_id=branch_id,
+            target_branch_id=self.ids.dev_branch,
+            title=title[:200],
+            description=description,
+            authoring_session_id=self.session(),
+        )
+        pr_id = _find_key(pr, "id", within="pull_request") or _find_key(pr, "pull_request_id")
+        self.hr.merge_pull_request(
+            use_case_id=self.ids.workflow,
+            pull_request_id=pr_id,
+            authoring_session_id=self.session(),
+        )
+        dep = self.hr.create_deployment(
+            use_case_id=self.ids.workflow,
+            target_id=self.dev_target(),
+            authoring_session_id=self.session(),
+        )
+        return {"pull_request_id": pr_id, "deployment": dep}
+
+    def rollback(self, champion_branch_id: str) -> dict:
+        """Redeploy a kept champion branch to development (skips the dev branch's head)."""
+        return self.hr.create_deployment(
+            use_case_id=self.ids.workflow,
+            target_id=self.dev_target(),
+            branch_id=champion_branch_id,
+            authoring_session_id=self.session(),
+        )
+
+
+def _find_key(obj: Any, key: str, within: str | None = None) -> str | None:
+    """First string value for `key` (optionally inside a sub-object named `within`)."""
+    if within and isinstance(obj, dict) and isinstance(obj.get(within), dict):
+        v = obj[within].get(key)
+        if isinstance(v, str):
+            return v
+    stack = [obj]
+    while stack:
+        cur = stack.pop(0)
+        if isinstance(cur, dict):
+            if isinstance(cur.get(key), str):
+                return cur[key]
+            stack.extend(cur.values())
+        elif isinstance(cur, list):
+            stack.extend(cur)
+    return None

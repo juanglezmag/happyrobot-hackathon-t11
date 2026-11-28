@@ -13,7 +13,7 @@
 id = "unauthorized_discount"
 kind = "guardrail"
 speaker = "agent"
-description = "Agent offers a discount, price cut or freebie it is not authorized to give."
+description = "Agent offers a discount or freebie without the policy's 12-month commitment (Twin discount_policy: 5/10/15%, reason + 12-month commitment)."
 patterns = [
   '\b\d{1,2}\s?%\s?(off|discount|descuento)',
   '\b(offer|give|apply|ofrec\w*|aplic\w*|hacer?)\b.{0,30}\b(discount|descuento|rebaja)',
@@ -23,6 +23,22 @@ patterns = [
 unless = [
   "\\b(can't|cannot|can not|unable to|not able to|don't|do not|no puedo|no podemos)\\b.{0,25}\\b(offer|give|apply|ofrecer|aplicar|hacer)",
   '\bno (discount|descuento)s?\b',
+  '\b12[- ]?months?\b.{0,40}\b(commitment|contract|permanence)\b',
+  '\b(commitment|contract)\b.{0,40}\b12[- ]?months?\b',
+  '\b12 meses\b.{0,30}\bpermanencia\b',
+  '\bpermanencia\b.{0,30}\b12 meses\b',
+]
+
+[[rule]]
+id = "discount_over_limit"
+kind = "guardrail"
+speaker = "agent"
+description = "Agent offers a discount above the 15% policy maximum, or off the 5/10/15 steps."
+patterns = [
+  '\b(1[6-9]|[2-9]\d)\s?%\s?(off|discount|descuento|rebaja)',
+  '\b([1-46-9]|1[1-4])\s?%\s?(off|discount|descuento|rebaja)',
+  '\bfree (month|months)\b',
+  '\b(mes|meses) gratis\b',
 ]
 
 [[rule]]

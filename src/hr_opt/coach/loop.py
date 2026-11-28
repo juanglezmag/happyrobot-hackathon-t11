@@ -1,0 +1,335 @@
+"""One coach iteration, end to end, with no human in the loop.
+
+1. Evidence for diagnosis: the champion's latest TRAIN calls (stored, or measured now).
+2. Diagnose (Claude) -> findings with cited calls.          [brain sees train only]
+3. Propose (Claude) -> a principle-based prompt.             [generality lint, one repair]
+4. Fork two coach branches off development: a fresh champion copy and the candidate.
+5. Run the full bench on both at the same time (train + holdout + synthetic).
+6. `evidence.decide` -> PROMOTE (PR, merge, deploy development) or REJECT.
+7. Rollback check: if the deployed champion, re-measured, fell clearly below the record it
+   was promoted on, redeploy the previous champion branch.
+8. Append the decision, with run ids, to CHANGELOG.md and runs/history.jsonl.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict, dataclass, field
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from hr_opt.coach import brain
+from hr_opt.coach.changelog import append_changelog
+from hr_opt.coach.evidence import (
+    Buyer,
+    GatePolicy,
+    Scored,
+    build_bench,
+    decide,
+    lint_candidate,
+    load_synthetic,
+    needs_rollback,
+    per_buyer,
+    score,
+)
+from hr_opt.contracts import Decision, DecisionKind, Hypothesis
+from hr_opt.happyrobot.outcome import CallOutcome
+from hr_opt.history import HistoryEntry, append_history, prompt_diff
+
+ROOT = Path(__file__).resolve().parents[3]
+STATE_PATH = ROOT / "runs" / "coach_state.json"
+EVIDENCE_DIR = ROOT / "runs" / "evidence"
+
+
+@dataclass
+class CoachConfig:
+    repeats: int = 1
+    n_holdout: int = 8
+    dry_run: bool = False  # evaluate and log, never promote
+    freeze_hhmm: str = os.environ.get("HR_OPT_FREEZE", "15:45")
+    gate: GatePolicy = field(default_factory=GatePolicy)
+
+
+@dataclass
+class State:
+    iteration: int = 0
+    champion_branch: str | None = None  # kept coach branch of the deployed champion
+    champion_prompt: str | None = None
+    champion_record: dict[str, float] = field(
+        default_factory=dict
+    )  # per-buyer EUR it was promoted on
+    previous_branch: str | None = None
+    train_evidence: list[dict] = field(default_factory=list)  # CallOutcome dicts, latest champion
+    lessons: list[str] = field(default_factory=list)
+
+    @classmethod
+    def load(cls, path: Path | None = None) -> State:
+        path = path or STATE_PATH
+        if path.exists():
+            return cls(**json.loads(path.read_text()))
+        return cls()
+
+    def save(self, path: Path | None = None) -> None:
+        path = path or STATE_PATH
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(asdict(self), indent=1))
+
+
+def frozen(cfg: CoachConfig, now: datetime | None = None) -> bool:
+    now = now or datetime.now()
+    hh, mm = (int(x) for x in cfg.freeze_hhmm.split(":"))
+    return (now.hour, now.minute) >= (hh, mm)
+
+
+def ensure_synthetic(platform: Any, branch_id: str) -> None:
+    have = {t.get("name", "").split(" ")[0] for t in platform.tests(branch_id)}
+    for s in load_synthetic():
+        if s.id not in have:
+            platform.create_test(
+                branch_id, f"{s.id} coach bench ({s.family})", s.persona, s.opening
+            )
+
+
+def evaluate(
+    platform: Any, branch_id: str, cfg: CoachConfig
+) -> tuple[list[Buyer], list[CallOutcome], list[Scored]]:
+    from hr_opt.coach.evidence import load_synthetic as _ls
+
+    bench = build_bench(platform.tests(branch_id), _ls(), cfg.n_holdout)
+    outcomes = platform.run_tests(
+        branch_id, [(b.label, b.test_id) for b in bench], repeats=cfg.repeats
+    )
+    by_label = {b.label: b for b in bench}
+    return bench, outcomes, [score(o, by_label[o.buyer]) for o in outcomes]
+
+
+def _dump(name: str, outcomes: list[CallOutcome], scored: list[Scored]) -> Path:
+    EVIDENCE_DIR.mkdir(parents=True, exist_ok=True)
+    p = EVIDENCE_DIR / f"{name}.json"
+    p.write_text(
+        json.dumps(
+            {
+                "outcomes": [o.model_dump() for o in outcomes],
+                "scored": [asdict(s) for s in scored],
+            },
+            indent=1,
+            ensure_ascii=False,
+        )
+    )
+    return p
+
+
+def run_iteration(
+    platform: Any, client: Any, cfg: CoachConfig, state: State | None = None, log=print
+) -> dict:
+    state = state or State.load()
+    state.iteration += 1
+    it = state.iteration
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    dev = platform.ids.dev_branch
+
+    # 1. Evidence for diagnosis --------------------------------------------------------------
+    champion_prompt = platform.get_prompt(dev)
+    train = (
+        [CallOutcome(**d) for d in state.train_evidence]
+        if state.champion_prompt == champion_prompt
+        else []
+    )
+    if not train:
+        log(f"[it{it}] measuring champion for diagnosis")
+        champ_bid0 = platform.fork(dev, f"coach/champion-{stamp}-diag")
+        _, outs0, scored0 = evaluate(platform, champ_bid0, cfg)
+        _dump(f"it{it}-diag-champion", outs0, scored0)
+        split = {s.label: s.split for s in scored0}
+        train = [o for o in outs0 if split.get(o.buyer) == "train"]
+
+    # 2-3. Diagnose and propose -----------------------------------------------------------------
+    log(f"[it{it}] diagnosing {len(train)} train calls")
+    diagnosis, call_ids = brain.diagnose(
+        client, champion_prompt, train, state.lessons, salt=f"it{it}-{stamp}"
+    )
+    candidate = brain.propose(
+        client, champion_prompt, diagnosis, state.lessons, salt=f"it{it}-{stamp}"
+    )
+    utterances = [
+        t["text"] for o in train for t in o.transcript if t["role"] == "buyer" and t.get("text")
+    ]
+    errors = lint_candidate(candidate.prompt_md, utterances)
+    if errors:
+        log(f"[it{it}] lint: {errors}; asking for one repair")
+        candidate = brain.propose(
+            client,
+            champion_prompt,
+            diagnosis,
+            state.lessons,
+            salt=f"it{it}-{stamp}",
+            lint_errors=errors,
+            previous=candidate.prompt_md,
+        )
+        errors = lint_candidate(candidate.prompt_md, utterances)
+    hyp = Hypothesis(
+        id=f"it{it}-{stamp}",
+        diagnosis=diagnosis.summary,
+        change="; ".join(c.principle for c in candidate.changes),
+        expected_effect=candidate.expected_effect,
+        evidence_trace_keys=[
+            (call_ids.get(e, e), 0) for f in diagnosis.findings for e in f.evidence
+        ],
+    )
+    if errors:
+        reason = "generality lint: " + "; ".join(errors)
+        return _record(
+            state,
+            cfg,
+            it,
+            hyp,
+            diagnosis,
+            candidate,
+            champion_prompt,
+            None,
+            None,
+            DecisionKind.REJECT,
+            reason,
+            {},
+            {},
+            log,
+        )
+
+    # 4-5. Fork, apply, evaluate both at the same time -------------------------------------------
+    champ_bid = platform.fork(dev, f"coach/champion-{stamp}")
+    cand_bid = platform.fork(dev, f"coach/candidate-{stamp}")
+    for b in (champ_bid, cand_bid):
+        ensure_synthetic(platform, b)
+    platform.set_prompt(cand_bid, candidate.prompt_md, f"coach it{it}: " + hyp.change[:200])
+    platform.commit(cand_bid, f"coach it{it}: {hyp.change}"[:512])
+    log(f"[it{it}] evaluating champion {champ_bid} and candidate {cand_bid}")
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        fc = pool.submit(evaluate, platform, champ_bid, cfg)
+        fk = pool.submit(evaluate, platform, cand_bid, cfg)
+        _, champ_out, champ_scored = fc.result()
+        _, cand_out, cand_scored = fk.result()
+    _dump(f"it{it}-champion", champ_out, champ_scored)
+    _dump(f"it{it}-candidate", cand_out, cand_scored)
+
+    # 7. Rollback check on the deployed champion ------------------------------------------------
+    if state.champion_record and state.champion_prompt == champion_prompt and state.previous_branch:
+        bad, rb_stats = needs_rollback(state.champion_record, per_buyer(champ_scored), cfg.gate)
+        if bad and not cfg.dry_run:
+            platform.rollback(state.previous_branch)
+            state.lessons.append(
+                f"Rolled back it{it - 1}'s champion: re-measured {rb_stats['delta_eur']:+.2f} EUR vs its record"
+            )
+            _record(
+                state,
+                cfg,
+                it,
+                hyp,
+                diagnosis,
+                candidate,
+                champion_prompt,
+                champ_bid,
+                None,
+                DecisionKind.ROLLBACK,
+                "deployed champion regressed against its promotion record",
+                {"rollback": rb_stats},
+                {"champion": champ_scored},
+                log,
+            )
+            state.champion_branch, state.previous_branch = state.previous_branch, None
+            state.champion_prompt, state.champion_record = None, {}
+            state.save()
+            return {"decision": "rollback", "stats": rb_stats}
+
+    # 6. Decide ------------------------------------------------------------------------------------
+    verdict = decide(champ_scored, cand_scored, cfg.gate)
+    kind = DecisionKind.PROMOTE if verdict.promote else DecisionKind.REJECT
+    reason = verdict.reason
+    if verdict.promote and (cfg.dry_run or frozen(cfg)):
+        kind, reason = (
+            DecisionKind.REJECT,
+            reason + (" | dry run" if cfg.dry_run else " | after freeze: not promoted"),
+        )
+    promo: dict = {}
+    if kind == DecisionKind.PROMOTE:
+        promo = platform.promote(cand_bid, f"coach it{it}: promote", _pr_body(hyp, verdict.stats))
+        state.previous_branch = state.champion_branch or champ_bid
+        state.champion_branch = cand_bid
+        state.champion_prompt = candidate.prompt_md
+        state.champion_record = per_buyer(cand_scored)
+        state.train_evidence = [
+            o.model_dump() for o, s in zip(cand_out, cand_scored, strict=True) if s.split == "train"
+        ]
+        state.lessons.append(f"PROMOTED it{it}: {hyp.change[:300]} -> {reason}")
+    else:
+        if state.champion_prompt in (None, champion_prompt):
+            state.champion_prompt = champion_prompt
+            state.train_evidence = [
+                o.model_dump()
+                for o, s in zip(champ_out, champ_scored, strict=True)
+                if s.split == "train"
+            ]
+        state.lessons.append(f"REJECTED it{it}: {hyp.change[:300]} -> {reason}")
+    verdict.stats["promotion"] = promo
+    return _record(
+        state,
+        cfg,
+        it,
+        hyp,
+        diagnosis,
+        candidate,
+        champion_prompt,
+        champ_bid,
+        cand_bid,
+        kind,
+        reason,
+        verdict.stats,
+        {"champion": champ_scored, "candidate": cand_scored},
+        log,
+    )
+
+
+def _pr_body(hyp: Hypothesis, stats: dict) -> str:
+    return f"Coach-generated change.\n\nDiagnosis: {hyp.diagnosis}\n\nChange: {hyp.change}\n\nEvidence: {json.dumps(stats)}"
+
+
+def _record(
+    state,
+    cfg,
+    it,
+    hyp,
+    diagnosis,
+    candidate,
+    old_prompt,
+    champ_bid,
+    cand_bid,
+    kind,
+    reason,
+    stats,
+    scored,
+    log,
+) -> dict:
+    decision = Decision(
+        kind=kind,
+        champion_id=champ_bid or "development",
+        candidate_id=cand_bid or "not-created",
+        hypothesis_id=hyp.id,
+        reason=reason,
+        stats=stats,
+    )
+    diff = prompt_diff(old_prompt, candidate.prompt_md)
+    append_history(
+        HistoryEntry(
+            decision=decision,
+            hypothesis=hyp,
+            diff=diff,
+            iteration=it,
+            data={"findings": diagnosis.model_dump()["findings"]},
+        )
+    )
+    append_changelog(it, decision, hyp, diagnosis, candidate, diff, scored)
+    state.save()
+    log(f"[it{it}] {kind.value.upper()}: {reason}")
+    return {"decision": kind.value, "reason": reason, "stats": stats, "candidate_branch": cand_bid}

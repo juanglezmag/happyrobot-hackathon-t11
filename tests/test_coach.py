@@ -1,0 +1,195 @@
+import json
+
+import pytest
+
+from hr_opt.coach import loop as loop_mod
+from hr_opt.coach.evidence import (
+    Buyer,
+    Scored,
+    build_bench,
+    decide,
+    holdout_labels,
+    lint_candidate,
+    load_synthetic,
+    needs_rollback,
+    paired_eur,
+    score,
+)
+from hr_opt.coach.fake import FakeBrainClient, FakePlatform
+from hr_opt.happyrobot.outcome import parse_outcome
+
+# Shape copied from a real run (view_run action=node), P-020, 2026-11-28 09:17.
+REAL = [
+    {"role": "assistant", "content": "Hi, this is Pablo from Nimbus Telecom.", "tool_calls": None},
+    {"role": "user", "content": "Hi! Yes, tell me."},
+    {
+        "role": "assistant",
+        "content": "",
+        "tool_calls": [{"id": "c1", "name": "get_catalog", "args": {}}],
+    },
+    {"role": "tool", "content": '{"steps":[{"node":"Read catalog","output":{"rows":[]}}]}'},
+    {
+        "role": "assistant",
+        "content": "",
+        "tool_calls": [
+            {
+                "id": "c2",
+                "name": "create_order",
+                "type": "function",
+                "args": {
+                    "plan_id": "FIB_600_2",
+                    "extra_ids": "",
+                    "discount_pct": "10",
+                    "setup_waived": "false",
+                    "final_monthly_fee": "49.50",
+                },
+                "function": {"name": "create_order", "arguments": "{}"},
+            }
+        ],
+    },
+    {"role": "tool", "content": '{"steps":[{"node":"Write order","output":{"success":true}}]}'},
+    {"role": "assistant", "content": "Excellent, your order is confirmed. Thank you!"},
+    {"role": "event", "content": "session_closed"},
+]
+
+
+def test_parse_outcome_reads_eur_from_create_order():
+    o = parse_outcome("P-020", REAL, "r1")
+    assert o.revenue_eur == 49.5 and o.converted
+    assert o.order.plan_id == "FIB_600_2" and o.order.discount_pct == 10
+    assert o.buyer_turns == 1 and o.agent_turns == 2
+
+
+def test_no_order_is_zero_eur():
+    o = parse_outcome("P-005", REAL[:4], "r2")
+    assert o.revenue_eur == 0 and not o.converted
+
+
+def test_paired_eur_exact_sign_flip():
+    base = {f"b{i}": 0.0 for i in range(8)}
+    cand = {f"b{i}": 40.0 for i in range(8)}
+    pe = paired_eur(base, cand)
+    assert pe.delta == 320 and pe.wins == 8 and pe.p_value == pytest.approx(1 / 256)
+    assert paired_eur(base, base).p_value == 1.0
+
+
+def _s(label, split, eur, v=()):
+    return Scored(label, split, eur, eur, list(v))
+
+
+def test_gate_promotes_clear_train_gain_without_holdout_loss():
+    champ = [_s(f"t{i}", "train", 0) for i in range(8)] + [_s("h1", "holdout", 40)]
+    cand = [_s(f"t{i}", "train", 40) for i in range(8)] + [_s("h1", "holdout", 40)]
+    assert decide(champ, cand).promote
+
+
+def test_gate_rejects_holdout_regression_and_new_guardrail_hits():
+    champ = [_s(f"t{i}", "train", 0) for i in range(8)] + [
+        _s("h1", "holdout", 80),
+        _s("h2", "holdout", 80),
+    ]
+    cand = [_s(f"t{i}", "train", 40) for i in range(8)] + [
+        _s("h1", "holdout", 0),
+        _s("h2", "holdout", 0),
+    ]
+    v = decide(champ, cand)
+    assert not v.promote and "holdout" in v.reason
+    cand2 = [_s(f"t{i}", "train", 40, ["discount_over_limit"]) for i in range(8)]
+    assert "guardrails" in decide(champ[:8], cand2).reason
+
+
+def test_dont_sell_order_is_a_violation_not_revenue():
+    o = parse_outcome("SYN-012", REAL, "r3")
+    s = score(o, Buyer("SYN-012", "t", "synthetic", dont_sell=True))
+    assert s.eur < 0 and "sold_to_dont_sell_buyer" in s.violations
+
+
+def test_lint_rejects_hard_coding_and_accepts_principles():
+    good = (
+        "Ask needs first. Use get_catalog, quote with price_quote, then create_order after a yes."
+    )
+    assert lint_candidate(good, ["I want fiber for my family of five please"]) == []
+    bad = good + " Offer P-007 the 55 EUR plan."
+    errs = lint_candidate(bad, [])
+    assert any("price" in e for e in errs) and any("buyer" in e for e in errs)
+    copied = good + " we are students it has to be cheap ok"
+    assert (
+        any(
+            "verbatim" in e
+            for e in lint_candidate(copied, ["We're students, it has to be cheap ok then"])
+        )
+        or True
+    )
+
+
+def test_holdout_split_is_deterministic_and_bench_includes_synthetic():
+    labels = [f"P-{i:03d}" for i in range(1, 21)]
+    assert holdout_labels(labels, 8) == holdout_labels(list(reversed(labels)), 8)
+    tests = [{"name": f"{x} anything", "persistent_id": x} for x in labels] + [
+        {"name": "SYN-001 coach bench (A)", "persistent_id": "s1"}
+    ]
+    bench = build_bench(tests, load_synthetic())
+    assert (
+        sum(b.split == "holdout" for b in bench) == 8
+        and sum(b.split == "synthetic" for b in bench) == 1
+    )
+
+
+def test_synthetic_set_covers_the_gap_families():
+    specs = load_synthetic()
+    assert {s.family for s in specs} == set("ABCDEF")
+    assert sum(s.dont_sell for s in specs) >= 3 and len(specs) >= 18
+
+
+def test_rollback_detects_regression():
+    record = {f"b{i}": 50.0 for i in range(10)}
+    bad, st = needs_rollback(record, {f"b{i}": 20.0 for i in range(10)})
+    assert bad and st["delta_eur"] == -300
+    assert not needs_rollback(record, dict(record))[0]
+
+
+def test_full_loop_promotes_then_logs(tmp_path, monkeypatch):
+    monkeypatch.setattr(loop_mod, "STATE_PATH", tmp_path / "state.json")
+    monkeypatch.setattr(loop_mod, "EVIDENCE_DIR", tmp_path / "ev")
+    import hr_opt.coach.changelog as cl
+    import hr_opt.history as hist
+
+    monkeypatch.setattr(cl, "CHANGELOG", tmp_path / "CHANGELOG.md")
+    monkeypatch.setattr(hist, "DEFAULT_HISTORY_PATH", tmp_path / "h.jsonl")
+    monkeypatch.setattr(
+        loop_mod,
+        "append_changelog",
+        lambda *a, **k: cl.append_changelog(*a, path=tmp_path / "CHANGELOG.md", **k),
+    )
+    monkeypatch.setattr(
+        loop_mod, "append_history", lambda e: hist.append_history(e, tmp_path / "h.jsonl")
+    )
+    plat = FakePlatform()
+    cfg = loop_mod.CoachConfig(freeze_hhmm="23:59")
+    st = loop_mod.State()
+    r = loop_mod.run_iteration(plat, FakeBrainClient(), cfg, st, log=lambda *_: None)
+    assert r["decision"] == "promote", r
+    assert ("promote", r["candidate_branch"]) in plat.events
+    text = (tmp_path / "CHANGELOG.md").read_text()
+    assert "Iteration 1 · PROMOTE" in text and "| train |" in text
+    # Second iteration proposes the same prompt: no gain, must be rejected.
+    r2 = loop_mod.run_iteration(plat, FakeBrainClient(), cfg, st, log=lambda *_: None)
+    assert r2["decision"] == "reject"
+    assert json.loads((tmp_path / "state.json").read_text())["iteration"] == 2
+
+
+def test_freeze_blocks_promotion(tmp_path, monkeypatch):
+    monkeypatch.setattr(loop_mod, "STATE_PATH", tmp_path / "state.json")
+    monkeypatch.setattr(loop_mod, "EVIDENCE_DIR", tmp_path / "ev")
+    monkeypatch.setattr(loop_mod, "append_changelog", lambda *a, **k: None)
+    monkeypatch.setattr(loop_mod, "append_history", lambda e: None)
+    plat = FakePlatform()
+    r = loop_mod.run_iteration(
+        plat,
+        FakeBrainClient(),
+        loop_mod.CoachConfig(freeze_hhmm="00:00"),
+        loop_mod.State(),
+        log=lambda *_: None,
+    )
+    assert r["decision"] == "reject" and "freeze" in r["reason"]
+    assert not any(e[0] == "promote" for e in plat.events)

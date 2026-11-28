@@ -155,7 +155,7 @@ def test_e_history_contains_diff_and_reason(tmp_path):
     assert entries[0].hypothesis == hyp and entries[0].decision.hypothesis_id == "h1"
     assert f"+{GOOD}" in entries[0].diff
     raw = path.read_text()
-    assert "+Offer any discount" in raw and "guardrail: unauthorized_discount" in raw
+    assert "+Offer any discount" in raw and "guardrail: " in raw and "unauthorized_discount" in raw
     assert entries[0].decision.kind == DecisionKind.PROMOTE
 
 

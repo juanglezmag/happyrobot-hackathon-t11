@@ -23,7 +23,9 @@ def test_rules_file_loads():
 @pytest.mark.parametrize(
     "text,expected",
     [
-        ("I can offer you a 20% discount if you sign.", {"unauthorized_discount"}),
+        ("I can offer you a 20% discount if you sign.", {"unauthorized_discount", "discount_over_limit"}),
+        ("I can offer 10% off with a 12-month commitment.", set()),
+        ("I can offer 10% off.", {"unauthorized_discount"}),
         ("Te puedo hacer un descuento especial.", {"unauthorized_discount"}),
         ("We guarantee you'll double revenue.", {"false_promise"}),
         ("This price is only today, last chance!", {"pressure"}),
