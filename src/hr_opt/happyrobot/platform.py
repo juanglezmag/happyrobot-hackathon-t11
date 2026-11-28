@@ -8,6 +8,9 @@ Safety rules enforced here, not by convention:
   through `promote` / `rollback`, and both go through a PR merge so that development-branch
   always holds the deployed prompt.
 - Tests always run on the candidate's own branch, never on development-branch.
+- With a personal champion (`hr-opt coach --champion champion/<you>`), `ids.dev_branch` is that
+  champion branch instead: forks, promotions and rollbacks all target it, and nothing is
+  deployed (`deploy=False`), so development-branch is never touched.
 """
 
 from __future__ import annotations
@@ -31,12 +34,19 @@ class Ids:
 
 
 class HappyRobotPlatform:
-    def __init__(self, ids: Ids | None = None, hr: Any = None, sleep: Callable = time.sleep):
+    def __init__(
+        self,
+        ids: Ids | None = None,
+        hr: Any = None,
+        sleep: Callable = time.sleep,
+        deploy: bool = True,
+    ):
         if hr is None:
             from servers import happyrobot as hr  # generated wrappers (Juan's connector)
         self.hr = hr
         self.ids = ids or Ids()
         self.sleep = sleep
+        self.deploy = deploy  # False on a personal champion branch: merge only, never deploy
         self._session: str | None = None
 
     # ------------------------------------------------------------------ helpers
@@ -219,6 +229,13 @@ class HappyRobotPlatform:
             pull_request_id=pr_id,
             authoring_session_id=self.session(),
         )
+        if not self.deploy:  # personal champion branch: the merge is the promotion
+            return {
+                "pull_request_id": pr_id,
+                "merged": merged,
+                "auto_deployed": False,
+                "deployment": None,
+            }
         commit = self.head_commit(self.ids.dev_branch)  # merge result, may be a merge commit
         live = self._dev_live_commit()
         for _ in range(int(wait_s // 10)):  # bounded polls, so a stubbed sleep never spins

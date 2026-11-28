@@ -38,6 +38,7 @@ rules in `rules/business.md`.
 uv run hr-opt analyze                       # read-only: what is the agent getting wrong?
 uv run hr-opt coach --iterations 1          # one full iteration on the platform
 uv run hr-opt coach --dry-run               # full iteration, never promotes
+uv run hr-opt coach --champion champion/lucia# coach your own champion branch; never touches development
 uv run hr-opt coach --mock --iterations 2   # the whole loop offline, no network
 uv run hr-opt ab --a champion/teddy --b champion/juan   # two champions, same buyers
 uv run pytest                               # must stay green

@@ -105,14 +105,16 @@ class FakePlatform:
         return []
 
     def promote(self, branch_id, title, description):
-        self.prompts["dev"] = self.prompts[branch_id]
-        self.deployed = branch_id
+        self.prompts[self.ids.dev_branch] = self.prompts[branch_id]
+        if getattr(self, "deploy", True):
+            self.deployed = branch_id
         self.events.append(("promote", branch_id))
         return {"pull_request_id": f"pr-{branch_id}"}
 
     def rollback(self, champion_branch_id):
-        self.prompts["dev"] = self.prompts[champion_branch_id]
-        self.deployed = champion_branch_id
+        self.prompts[self.ids.dev_branch] = self.prompts[champion_branch_id]
+        if getattr(self, "deploy", True):
+            self.deployed = champion_branch_id
         self.events.append(("rollback", champion_branch_id))
         return {}
 
