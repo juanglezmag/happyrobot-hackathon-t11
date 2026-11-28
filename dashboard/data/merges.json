@@ -1,0 +1,101 @@
+[
+ {
+  "pr": 6,
+  "url": "https://github.com/juanglezmag/happyrobot-hackathon-t11/pull/6",
+  "title": "Coach C1 (what HappyRobot development runs): policy-correct scoring, 10% discount champion",
+  "merged_at": "2026-11-28T13:39:14Z",
+  "person": "Teddy",
+  "source_branch": "teddy/coach-c1",
+  "commit_authors": [
+   "Teddy Gyabaah"
+  ],
+  "files_changed": 33,
+  "areas": [
+   "coach",
+   "playbook",
+   "evaluation"
+  ],
+  "affects_agent": false,
+  "linked_version": null,
+  "link": "unlinked"
+ },
+ {
+  "pr": 4,
+  "url": "https://github.com/juanglezmag/happyrobot-hackathon-t11/pull/4",
+  "title": "Main ready: staged coach loop, YAML prompts, core metrics, A/B",
+  "merged_at": "2026-11-28T11:35:24Z",
+  "person": "Teddy",
+  "source_branch": "coach-loop",
+  "commit_authors": [
+   "Teddy Gyabaah"
+  ],
+  "files_changed": 26,
+  "areas": [
+   "coach",
+   "playbook",
+   "evaluation"
+  ],
+  "affects_agent": false,
+  "linked_version": null,
+  "link": "unlinked"
+ },
+ {
+  "pr": 3,
+  "url": "https://github.com/juanglezmag/happyrobot-hackathon-t11/pull/3",
+  "title": "Coach Loop",
+  "merged_at": "2026-11-28T11:05:14Z",
+  "person": "Teddy",
+  "source_branch": "coach-loop",
+  "commit_authors": [
+   "Claude",
+   "Juan Gonzalez",
+   "Teddy Gyabaah"
+  ],
+  "files_changed": 11,
+  "areas": [
+   "coach",
+   "evaluation"
+  ],
+  "affects_agent": true,
+  "linked_version": "v2-it1",
+  "link": "linked"
+ },
+ {
+  "pr": 2,
+  "url": "https://github.com/juanglezmag/happyrobot-hackathon-t11/pull/2",
+  "title": "Import hr-opt promotion core + roadmap of what the coach still needs",
+  "merged_at": "2026-11-28T11:05:14Z",
+  "person": "Teddy",
+  "source_branch": "core-import-onto-main",
+  "commit_authors": [
+   "Juan Gonzalez",
+   "Teddy Gyabaah"
+  ],
+  "files_changed": 13,
+  "areas": [
+   "evaluation",
+   "connector"
+  ],
+  "affects_agent": false,
+  "linked_version": null,
+  "link": "unlinked"
+ },
+ {
+  "pr": 1,
+  "url": "https://github.com/juanglezmag/happyrobot-hackathon-t11/pull/1",
+  "title": "Add HappyRobot MCP server config",
+  "merged_at": "2026-11-28T09:40:02Z",
+  "person": "Lucía",
+  "source_branch": "claude/trusting-rubin-ompwk4",
+  "commit_authors": [
+   "Claude"
+  ],
+  "files_changed": 1,
+  "areas": [
+   "connector"
+  ],
+  "affects_agent": false,
+  "linked_version": null,
+  "link": "unlinked"
+ }
+]
