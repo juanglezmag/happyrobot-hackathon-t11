@@ -53,6 +53,9 @@ class CoachConfig:
     dry_run: bool = False  # evaluate and log, never promote
     freeze_hhmm: str = os.environ.get("HR_OPT_FREEZE", "15:45")
     gate: GatePolicy = field(default_factory=GatePolicy)
+    # Synthetic buyers off by default (team call 14:20): iterate fast on the 20 public buyers,
+    # bring the synthetic bench back (--synthetic) to confirm a big gain generalizes.
+    synthetic: bool = False
 
 
 @dataclass
@@ -101,6 +104,8 @@ def evaluate(
     from hr_opt.coach.evidence import load_synthetic as _ls
 
     bench = build_bench(platform.tests(branch_id), _ls(), cfg.n_holdout)
+    if not cfg.synthetic:
+        bench = [b for b in bench if b.split != "synthetic"]
     outcomes = platform.run_tests(
         branch_id, [(b.label, b.test_id) for b in bench], repeats=cfg.repeats
     )
@@ -211,11 +216,13 @@ def run_iteration(
     # The champion copy is measured even when the candidate failed its checks: the rollback
     # check on the deployed champion must not depend on this iteration's idea being any good.
     champ_bid = platform.fork(dev, f"coach/champion-{stamp}")
-    ensure_synthetic(platform, champ_bid)
+    if cfg.synthetic:
+        ensure_synthetic(platform, champ_bid)
     cand_bid = None
     if not errors:
         cand_bid = platform.fork(dev, f"coach/candidate-{stamp}")
-        ensure_synthetic(platform, cand_bid)
+        if cfg.synthetic:
+            ensure_synthetic(platform, cand_bid)
         platform.set_prompt(cand_bid, candidate.prompt_md, f"coach it{it}: " + hyp.change[:200])
         platform.commit(cand_bid, f"coach it{it}: {hyp.change}"[:512])
     _save_plan(it, stamp, champion_prompt, champ_bid, cand_bid, errors, rollback_due, hyp,
@@ -352,7 +359,7 @@ def _save_plan(it, stamp, champion_prompt, champ_bid, cand_bid, errors, rollback
 
 
 def resume_iteration(platform: Any, cfg: CoachConfig, state: State | None = None, log=print,
-                     rerun: bool = False) -> dict:
+                     rerun: bool = False, redecide: bool = False) -> dict:
     """Finish the latest planned iteration from the runs already on its two branches, or with
     `rerun`, evaluate both planned branches again from scratch (same plan, no brain calls)."""
     state = state or State.load()
@@ -361,6 +368,8 @@ def resume_iteration(platform: Any, cfg: CoachConfig, state: State | None = None
         raise SystemExit("nothing to resume: no it*-plan.json in " + str(EVIDENCE_DIR))
     plan = json.loads(plans[-1].read_text())
     it = plan["iteration"]
+    if redecide:
+        return _redecide(platform, cfg, state, plan, log)
     if (EVIDENCE_DIR / f"it{it}-champion.json").exists():
         raise SystemExit(f"iteration {it} already concluded")
     state.iteration = it
@@ -372,6 +381,8 @@ def resume_iteration(platform: Any, cfg: CoachConfig, state: State | None = None
         if not bid:
             return [], []
         bench = build_bench(platform.tests(bid), load_synthetic(), cfg.n_holdout)
+        if not cfg.synthetic:
+            bench = [b for b in bench if b.split != "synthetic"]
         by = {b.label: b for b in bench}
         outs = platform.collect(bid, [(b.label, b.test_id) for b in bench], cfg.repeats)
         return outs, [score(o, by[o.buyer]) for o in outs]
@@ -390,6 +401,36 @@ def resume_iteration(platform: Any, cfg: CoachConfig, state: State | None = None
     return _conclude(platform, cfg, state, it, hyp, diagnosis, candidate, plan["analysis_stats"],
                      plan["champion_prompt"], plan["champ_bid"], plan["cand_bid"], plan["errors"],
                      plan["rollback_due"], champ_out, champ_scored, cand_out, cand_scored, log)
+
+
+def _redecide(platform: Any, cfg: CoachConfig, state: State, plan: dict, log=print) -> dict:
+    """Decide a concluded iteration again from its stored calls, under the current scoring and
+    gate (no new calls, no brain calls). Used when the gate itself was corrected; the history
+    gets a second, later entry for the same iteration."""
+    it = plan["iteration"]
+    spec = {s.id: s for s in load_synthetic()}
+
+    def load(side: str):
+        d = json.loads((EVIDENCE_DIR / f"it{it}-{side}.json").read_text())
+        split = {s["label"]: s["split"] for s in d["scored"]}
+        outs = [CallOutcome(**o) for o in d["outcomes"]]
+        scored = []
+        for o in outs:
+            sp = split.get(o.buyer, "train")
+            sy = spec.get(o.buyer)
+            b = Buyer(o.buyer, "", sp, bool(sy and sy.dont_sell), sy.family if sy else "")
+            scored.append(score(o, b))
+        return outs, scored
+
+    log(f"[it{it}] re-deciding from stored calls under the current gate")
+    champ_out, champ_scored = load("champion")
+    cand_out, cand_scored = load("candidate") if plan["cand_bid"] else ([], [])
+    state.iteration = it
+    return _conclude(platform, cfg, state, it, Hypothesis(**plan["hyp"]),
+                     brain.Diagnosis(**plan["diagnosis"]), brain.Candidate(**plan["candidate"]),
+                     plan["analysis_stats"], plan["champion_prompt"], plan["champ_bid"],
+                     plan["cand_bid"], plan["errors"], plan["rollback_due"], champ_out,
+                     champ_scored, cand_out, cand_scored, log)
 
 
 def _pr_body(hyp: Hypothesis, stats: dict) -> str:

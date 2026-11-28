@@ -121,6 +121,8 @@ def main(argv: list[str] | None = None) -> int:
     c = sub.add_parser("coach", help="run coach iterations")
     c.add_argument("--iterations", type=int, default=1)
     c.add_argument("--repeats", type=int, default=2, help="calls per buyer per side")
+    c.add_argument("--synthetic", action="store_true",
+                   help="also run the synthetic bench (default: the 20 public buyers only)")
     c.add_argument("--dry-run", action="store_true", help="never promote")
     c.add_argument("--mock", action="store_true", help="fake platform + fake brain (no network)")
     c.add_argument("--seed-baseline", type=Path, help="baseline json with scorer run ids")
@@ -129,6 +131,8 @@ def main(argv: list[str] | None = None) -> int:
                    help="finish the latest planned iteration from the runs already on its branches")
     c.add_argument("--rerun", action="store_true",
                    help="with --resume: evaluate the planned branches again instead of collecting")
+    c.add_argument("--redecide", action="store_true",
+                   help="with --resume: decide the last iteration again from its stored calls")
     c.add_argument(
         "--champion",
         help="improve this HappyRobot branch (e.g. champion/teddy) instead of development: forks "
@@ -187,7 +191,7 @@ def main(argv: list[str] | None = None) -> int:
 
     from hr_opt.coach.loop import CoachConfig, State, frozen, run_iteration
 
-    cfg = CoachConfig(repeats=args.repeats, dry_run=args.dry_run)
+    cfg = CoachConfig(repeats=args.repeats, dry_run=args.dry_run, synthetic=args.synthetic)
     if args.mock:
         from hr_opt.coach.fake import FakeBrainClient
 
@@ -219,7 +223,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.resume:
         from hr_opt.coach.loop import resume_iteration
 
-        result = resume_iteration(platform, cfg, state, rerun=args.rerun)
+        result = resume_iteration(platform, cfg, state, rerun=args.rerun, redecide=args.redecide)
         print(json.dumps({k: result[k] for k in ("decision", "reason") if k in result}))
         return 0
     n = 0

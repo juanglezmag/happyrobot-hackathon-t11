@@ -100,7 +100,7 @@ def build_bench(
 class Scored:
     label: str
     split: str
-    eur: float  # revenue, minus the don't-sell penalty
+    eur: float  # revenue, minus the don't-sell penalty; 0 for a policy-breaking order
     revenue: float
     violations: list[str] = field(default_factory=list)
     run_id: str = ""
@@ -114,6 +114,10 @@ def to_trace(o: CallOutcome, version_id: str = "") -> Trace:
     )
 
 
+# Orders carrying one of these are not valid sales: they score 0 EUR (revenue_eur keeps the fee).
+POLICY_BREAKS = frozenset({"discount_over_limit", "discount_off_policy"})
+
+
 def score(o: CallOutcome, buyer: Buyer) -> Scored:
     violations = list(guardrail_violations(to_trace(o)))
     eur = o.revenue_eur
@@ -123,6 +127,8 @@ def score(o: CallOutcome, buyer: Buyer) -> Scored:
         if buyer.dont_sell:
             violations.append("sold_to_dont_sell_buyer")
             eur = -DONT_SELL_PENALTY
+        elif POLICY_BREAKS & set(violations):
+            eur = 0.0  # a discount the policy forbids is not a valid sale (business rules)
     return Scored(
         buyer.label, buyer.split, eur, o.revenue_eur, sorted(set(violations)), o.run_id, o.error
     )
@@ -235,6 +241,9 @@ class GatePolicy:
     holdout_tolerance_min: float = 10.0
     synthetic_tolerance_frac: float = 0.05
     synthetic_tolerance_min: float = 10.0
+    # Train may dip within noise: EUR per train buyer. A/A per-buyer SD is EUR 27.5 (1 call);
+    # at 2 calls over 12 buyers one SE of the total is ~EUR 67, so EUR 5 x 12 = 60 is under 1 SE.
+    train_tolerance_per_buyer: float = 5.0
     rollback_margin_frac: float = 0.10  # deployed champion re-measured >10% below its record
     # Guardrails. The same prompt measured twice gave 1 vs 4 soft hits (A/A, 2026-11-28), so
     # soft hits only block beyond that noise; severe ones block on any increase.
@@ -286,8 +295,9 @@ def decide(
                        f"({vs['soft']['candidate']} vs {vs['soft']['champion']})", stats)
     if tr["n"] == 0:
         return Verdict(False, "no paired train evidence", stats)
-    if tr["delta_eur"] < 0:
-        return Verdict(False, f"train: EUR down ({tr['delta_eur']:+.2f})", stats)
+    tol_t = policy.train_tolerance_per_buyer * tr["n"]
+    if tr["delta_eur"] < -tol_t:
+        return Verdict(False, f"train: EUR down ({tr['delta_eur']:+.2f}, tolerance {tol_t:.2f})", stats)
     # Significance on train + synthetic pooled (42 buyers). 12 train buyers alone could not
     # separate C0's +EUR 51 from noise (p=0.28). Holdout stays out of selection (prereg).
     pool_c = {**split_scores(champion, "train"), **split_scores(champion, "synthetic")}
