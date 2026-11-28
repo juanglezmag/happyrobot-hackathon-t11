@@ -1,5 +1,25 @@
 [
  {
+  "pr": 7,
+  "url": "https://github.com/juanglezmag/happyrobot-hackathon-t11/pull/7",
+  "title": "Coach C5 (what HappyRobot development runs): evals, policy-correct scoring, faster loop",
+  "merged_at": "2026-11-28T14:53:38Z",
+  "person": "Teddy",
+  "source_branch": "teddy/coach-evals",
+  "commit_authors": [
+   "Teddy Gyabaah"
+  ],
+  "files_changed": 10,
+  "areas": [
+   "coach",
+   "playbook",
+   "evaluation"
+  ],
+  "affects_agent": false,
+  "linked_version": null,
+  "link": "unlinked"
+ },
+ {
   "pr": 6,
   "url": "https://github.com/juanglezmag/happyrobot-hackathon-t11/pull/6",
   "title": "Coach C1 (what HappyRobot development runs): policy-correct scoring, 10% discount champion",

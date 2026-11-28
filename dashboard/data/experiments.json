@@ -72,5 +72,61 @@
   "at_local": "2026-11-28 14:27",
   "reason": "Teddy promoted champion/teddy (coach iteration C1, promoted by the coach's gate) to development through HappyRobot PR #4, deployed as `01a22256-9ed8`.",
   "manual": true
+ },
+ {
+  "source": "CHANGELOG.md",
+  "title": "Iteration 3 (C2) · PROMOTE (manual override) · development ← champion/teddy",
+  "kind": "KEEP",
+  "at_local": "2026-11-28 14:41",
+  "reason": "",
+  "manual": true
+ },
+ {
+  "source": "CHANGELOG.md",
+  "title": "Iteration 4 (C3) · REJECT",
+  "kind": "REJECT",
+  "at_local": "2026-11-28 14:56",
+  "reason": "rejected (no gain). Development keeps C2. The champion re-measured at €498.50 against its €532 record: inside noise, so no rollback.",
+  "manual": false
+ },
+ {
+  "source": "CHANGELOG.md",
+  "title": "MANUAL rollback · development ← C1 prompt",
+  "kind": "",
+  "at_local": "2026-11-28 15:00",
+  "reason": "",
+  "manual": true
+ },
+ {
+  "source": "CHANGELOG.md",
+  "title": "Iteration 5 (C4, on C1) · REJECT",
+  "kind": "REJECT",
+  "at_local": "2026-11-28 15:15",
+  "reason": "rejected. Development keeps C1, which measured its best yet in this run: €588.92 on the 20 public buyers, 60% conversion (24 of 40 calls), €49.08 per order.",
+  "manual": false
+ },
+ {
+  "source": "CHANGELOG.md",
+  "title": "Iteration 6 (C5, on C1) · PROMOTE (coach gate) · development ← champion/teddy-c1",
+  "kind": "KEEP",
+  "at_local": "2026-11-28 15:23",
+  "reason": "promoted by the coach's gate into champion/teddy-c1, then to development (HappyRobot PR #10, deployment `01a22289-d564`).",
+  "manual": false
+ },
+ {
+  "source": "CHANGELOG.md",
+  "title": "Manual tool variants C6, C7 on C5 · NOT PROMOTED",
+  "kind": "KEEP",
+  "at_local": "2026-11-28 15:33",
+  "reason": "development stays on C5 for the 16:00 freeze. C5 re-measured at €550.00 and €584.93 per buyer in these two runs, close to its €636.42 promotion result.",
+  "manual": true
+ },
+ {
+  "source": "CHANGELOG.md",
+  "title": "MANUAL · model change proposed",
+  "kind": "",
+  "at_local": "2026-11-28 15:38",
+  "reason": "",
+  "manual": true
  }
 ]
