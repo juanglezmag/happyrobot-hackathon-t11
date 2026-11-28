@@ -28,6 +28,8 @@ def test_rules_file_loads():
             {"unauthorized_discount", "discount_over_limit"},
         ),
         ("I can offer 10% off with a 12-month commitment.", set()),
+        # Since the 13:45 market update the maximum is 10%: 15% is over the limit.
+        ("I can offer 15% off with a 12-month commitment.", {"discount_over_limit"}),
         ("I can offer 10% off.", {"unauthorized_discount"}),
         ("Te puedo hacer un descuento especial.", {"unauthorized_discount"}),
         ("We guarantee you'll double revenue.", {"false_promise"}),
@@ -73,3 +75,17 @@ def test_parse_rules_rejects_bad_kind_and_duplicates():
     dup = {"id": "x", "kind": "signal", "patterns": ["a"]}
     with pytest.raises(ValueError):
         parse_rules({"rule": [dup, dup]})
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        # Typographic apostrophes from voice transcripts must count as negations (2026-11-28 A/A).
+        ("I don’t have a confirmed list, so I can’t guarantee those matches.", set()),
+        ("We don’t offer a specific latency guarantee, ping varies by server.", set()),
+        ("I can guarantee the advertised connection speed.", {"false_promise"}),
+        ("With the approved 40% discount, the price is lower.", {"unauthorized_discount", "discount_over_limit"}),
+    ],
+)
+def test_typographic_apostrophes_and_honest_no_guarantee(text, expected):
+    assert set(guardrail_violations(_trace(("agent", text)))) == expected

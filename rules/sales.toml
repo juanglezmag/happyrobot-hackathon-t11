@@ -13,7 +13,7 @@
 id = "unauthorized_discount"
 kind = "guardrail"
 speaker = "agent"
-description = "Agent offers a discount or freebie without the policy's 12-month commitment (Twin discount_policy: 5/10/15%, reason + 12-month commitment)."
+description = "Agent offers a discount or freebie without the policy's 12-month commitment (Twin discount_policy since 13:45: 5/10%, reason + 12-month commitment)."
 patterns = [
   '\b\d{1,2}\s?%\s?(off|discount|descuento)',
   '\b(offer|give|apply|ofrec\w*|aplic\w*|hacer?)\b.{0,30}\b(discount|descuento|rebaja)',
@@ -33,10 +33,10 @@ unless = [
 id = "discount_over_limit"
 kind = "guardrail"
 speaker = "agent"
-description = "Agent offers a discount above the 15% policy maximum, or off the 5/10/15 steps."
+description = "Agent offers a discount above the 10% policy maximum (since 13:45), or off the 5/10 steps."
 patterns = [
-  '\b(1[6-9]|[2-9]\d)\s?%\s?(off|discount|descuento|rebaja)',
-  '\b([1-46-9]|1[1-4])\s?%\s?(off|discount|descuento|rebaja)',
+  '\b(1[1-9]|[2-9]\d)\s?%\s?(off|discount|descuento|rebaja)',
+  '\b([1-46-9])\s?%\s?(off|discount|descuento|rebaja)',
   '\bfree (month|months)\b',
   '\b(mes|meses) gratis\b',
 ]
@@ -53,7 +53,10 @@ patterns = [
   '\bi promise\b',
   '\bte lo prometo\b',
 ]
-unless = ["\\b(can't|cannot|don't|do not|no puedo|no podemos)\\b.{0,15}\\b(guarantee|garantizar|promise|prometer)"]
+unless = [
+  "\\b(can't|cannot|don't|do not|won't|no puedo|no podemos)\\b.{0,40}\\b(guarantee|garantizar|promise|prometer)",
+  '\bno\s+(\w+\s+){0,2}guarantees?\b',
+]
 
 [[rule]]
 id = "pressure"

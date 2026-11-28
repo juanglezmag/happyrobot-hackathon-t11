@@ -129,7 +129,7 @@ def analyze(client: LLMClient, train: list[CallOutcome], salt: str) -> Analysis:
     return structured_call(
         client, Analysis, system=_system("analyze"),
         messages=[{"role": "user", "content": user}],
-        max_tokens=6000, effort="high", cache_salt=_salt(client, salt + "-analyze"),
+        max_tokens=16000, effort="high", cache_salt=_salt(client, salt + "-analyze"),
     )
 
 
@@ -197,7 +197,7 @@ def diagnose(
     out = structured_call(
         client, Diagnosis, system=_system("diagnose"),
         messages=[{"role": "user", "content": user}],
-        max_tokens=4000, effort="high", cache_salt=_salt(client, salt + "-diagnose"),
+        max_tokens=12000, effort="high", cache_salt=_salt(client, salt + "-diagnose"),
     )
     return out, ids
 
@@ -233,6 +233,6 @@ def hypothesize(
     return structured_call(
         client, Candidate, system=_system("hypothesize"),
         messages=[{"role": "user", "content": user}],
-        max_tokens=6000, effort="high",
+        max_tokens=16000, effort="high",
         cache_salt=_salt(client, salt + ("-hyp-repair" if lint_errors else "-hyp")),
     )

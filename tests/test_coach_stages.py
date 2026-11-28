@@ -89,3 +89,30 @@ def test_ab_compares_two_branches_on_the_same_buyers(tmp_path, monkeypatch):
     assert r["metrics"]["b"]["all"]["total_sales"] > r["metrics"]["a"]["all"]["total_sales"]
     assert r["paired"]["public"]["delta_eur"] > 0 and a != b
     assert "B - A" in ab.report(r)
+
+
+def test_a_crash_during_evaluation_can_be_resumed(tmp_path, monkeypatch):
+    import pytest
+
+    monkeypatch.setattr(loop_mod, "STATE_PATH", tmp_path / "s.json")
+    monkeypatch.setattr(loop_mod, "EVIDENCE_DIR", tmp_path / "ev")
+    monkeypatch.setattr(loop_mod, "append_changelog", lambda *a, **k: None)
+    monkeypatch.setattr(loop_mod, "append_history", lambda e: None)
+    plat = FakePlatform()
+    real_eval = loop_mod.evaluate
+    calls = {"n": 0}
+
+    def crashing(platform, branch_id, cfg):
+        calls["n"] += 1
+        if "diag" not in str(branch_id) and calls["n"] > 1:
+            raise RuntimeError("MCPError: Server returned an error response")
+        return real_eval(platform, branch_id, cfg)
+
+    monkeypatch.setattr(loop_mod, "evaluate", crashing)
+    with pytest.raises(RuntimeError):
+        loop_mod.run_iteration(plat, FakeBrainClient(), loop_mod.CoachConfig(freeze_hhmm="23:59"),
+                               loop_mod.State(), log=lambda *_: None)
+    assert (tmp_path / "ev" / "it1-plan.json").exists()  # the plan survived the crash
+    r = loop_mod.resume_iteration(plat, loop_mod.CoachConfig(freeze_hhmm="23:59"), loop_mod.State(),
+                                  log=lambda *_: None)
+    assert r["decision"] == "promote" and (tmp_path / "ev" / "it1-candidate.json").exists()

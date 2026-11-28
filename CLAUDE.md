@@ -36,7 +36,8 @@ rules in `rules/business.md`.
 
 ```bash
 uv run hr-opt analyze                       # read-only: what is the agent getting wrong?
-uv run hr-opt coach --iterations 1          # one full iteration on the platform
+uv run hr-opt coach --iterations 1          # one full iteration on the platform (development)
+uv run hr-opt coach --champion champion/teddy --iterations 1   # improve YOUR champion branch
 uv run hr-opt coach --dry-run               # full iteration, never promotes
 uv run hr-opt coach --mock --iterations 2   # the whole loop offline, no network
 uv run hr-opt ab --a champion/teddy --b champion/juan   # two champions, same buyers
@@ -48,8 +49,10 @@ uv run pytest                               # must stay green
 - **One branch per person, off `main`** (e.g. `teddy/loop-v2`). Each person builds their own
   version of the whole loop.
 - **Publish your champion on HappyRobot** as a branch named `champion/<you>`. Fork it from
-  development and let your coach write to it. Then `hr-opt ab` compares any two champions on
-  the same buyers at the same time.
+  development and run your coach with `--champion champion/<you>`. It forks candidates from
+  your champion and merges winners into it, and it never deploys anything. Its state,
+  evidence, CHANGELOG and history go to `runs/champions/<you>/`. Then `hr-opt ab` compares any
+  two champions on the same buyers at the same time.
 - The best approach gets merged into `main` and deployed to development. Everyone rebases on
   the new `main` and the next round starts.
 - **Teach the coach through the YAML files first** (`coach/prompts/*.yaml`, `rules/`,

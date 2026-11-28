@@ -137,7 +137,7 @@ def test_holdout_split_is_deterministic_and_bench_includes_synthetic():
 
 def test_synthetic_set_covers_the_gap_families():
     specs = load_synthetic()
-    assert {s.family for s in specs} == set("ABCDEF")
+    assert {s.family for s in specs} == set("ABCDEFG")
     assert sum(s.dont_sell for s in specs) >= 3 and len(specs) >= 18
 
 
@@ -272,3 +272,26 @@ def test_loop_rolls_back_and_next_iteration_starts_from_restored_prompt(tmp_path
     new_forks = [e[1] for e in plat.events if e[0] == "fork"][n_forks:]
     # The first fork of the next iteration is the champion copy: it must hold the restored prompt.
     assert new_forks and plat.prompts[new_forks[0]] == BASE_PROMPT
+
+
+def test_off_policy_discount_order_scores_zero_but_keeps_revenue():
+    from hr_opt.happyrobot.outcome import CallOutcome, Order
+
+    o = CallOutcome(buyer="SYN-001", revenue_eur=42.0,
+                    order=Order(final_monthly_fee=42.0, discount_pct=15.0))
+    s = score(o, Buyer("SYN-001", "", "synthetic"))
+    assert s.eur == 0.0 and s.revenue == 42.0
+    assert "discount_off_policy" in s.violations
+
+
+def test_gate_tolerates_a_small_train_dip_when_pooled_gain_is_clear():
+    tr = [f"P-{i:03d}" for i in range(12)]
+    sy = [f"SYN-{i:03d}" for i in range(30)]
+    champ = [_s(b, "train", 40.0) for b in tr] + [_s(b, "synthetic", 20.0) for b in sy]
+    cand = ([_s(b, "train", 40.0) for b in tr[:-1]] + [_s(tr[-1], "train", 20.0)]
+            + [_s(b, "synthetic", 40.0) for b in sy])
+    v = decide(champ, cand)
+    assert v.stats["train"]["delta_eur"] == -20.0
+    assert v.promote, v.reason
+    cand_bad = [_s(b, "train", 20.0) for b in tr] + [_s(b, "synthetic", 40.0) for b in sy]
+    assert not decide(champ, cand_bad).promote  # -240 on train is beyond noise

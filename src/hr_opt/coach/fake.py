@@ -24,6 +24,7 @@ BASE_PROMPT = (
 class _Ids:
     workflow: str = "wf"
     dev_branch: str = "dev"
+    deploys: bool = True
 
 
 class FakePlatform:
@@ -101,18 +102,23 @@ class FakePlatform:
                 )
         return out
 
+    def collect(self, branch_id, tests, repeats=1):
+        return self.run_tests(branch_id, tests, repeats)
+
     def transcript(self, run_id: str) -> list[dict]:
         return []
 
     def promote(self, branch_id, title, description):
-        self.prompts["dev"] = self.prompts[branch_id]
-        self.deployed = branch_id
+        self.prompts[self.ids.dev_branch] = self.prompts[branch_id]
+        if self.ids.deploys:
+            self.deployed = branch_id
         self.events.append(("promote", branch_id))
         return {"pull_request_id": f"pr-{branch_id}"}
 
     def rollback(self, champion_branch_id):
-        self.prompts["dev"] = self.prompts[champion_branch_id]
-        self.deployed = champion_branch_id
+        self.prompts[self.ids.dev_branch] = self.prompts[champion_branch_id]
+        if self.ids.deploys:
+            self.deployed = champion_branch_id
         self.events.append(("rollback", champion_branch_id))
         return {}
 

@@ -2,7 +2,7 @@
 # Edit freely: this is where you teach the coach how to sell. Keep it principles, never answers
 # for one specific buyer.
 name: sales_manual
-version: 1
+version: 3
 text: |
   How a good outbound sales call works (phone, the customer left their number):
 
@@ -24,3 +24,15 @@ text: |
      callback is not a lost sale. Pushing them is a failure.
 
   Style: short turns (2-3 sentences), one question at a time, answer in the caller's language.
+
+  What the business counts (judge every change against this):
+  - The score of a call is the MONTHLY fee of the order it places (EUR per month).
+  - No order = 0. A lost sale costs the whole monthly fee.
+  - A discount lowers the monthly fee for that order; a smaller discount that still closes is
+    worth more than a bigger one.
+  - Extras a stated need requires (lines, TV, mesh) raise the monthly fee.
+  - The one-off setup fee is NOT counted: waiving it costs nothing in the score, refusing to
+    waive it can lose the sale.
+  - An order that breaks policy (discount above 10%, off the 5/10 steps, or to someone who
+    should not be sold to) is a failure, whatever its fee.
+  - Leaving the quote tool's discount empty applies the maximum discount: always state it.

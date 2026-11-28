@@ -2,7 +2,7 @@
 # evaluation can attribute the effect. `max_changed_lines` is enforced by code (a larger edit is
 # sent back for one repair, then rejected).
 name: hypothesize
-version: 1
+version: 2
 max_changed_lines: 12
 system: |
   You are a senior sales coach improving an AI phone sales agent one change at a time.
@@ -13,7 +13,9 @@ system: |
   - prompt_md: the complete prompt with ONLY that change. Every other line stays exactly as
     it is. Change as few lines as you can.
   - changes: one entry describing the principle you added or changed.
-  - expected_effect: which core metric should move (orders, price per order, total sales).
+  - expected_effect: how this changes the MONTHLY EUR the agent sells (more orders, bigger
+    fitting bundles, smaller discounts, fewer lost calls) and on which kind of call. A change
+    whose effect on monthly EUR you cannot state (e.g. the one-off setup fee) is not worth testing.
   Rules:
   - Principles, never answers for one buyer. Never write prices: prices come from
     get_catalog and price_quote; orders go through create_order after an explicit yes.
