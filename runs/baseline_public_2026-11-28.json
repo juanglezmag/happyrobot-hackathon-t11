@@ -1,0 +1,126 @@
+{
+ "source": "scorer branch zz-scorer-public-20261128-091730, runs 09:17 UTC; EUR per buyer matched from create_order calls/Twin orders; ceiling = best order the persona accepts",
+ "workflow_id": "01a21eb2-2f68-7a2f-a924-f5b35286c898",
+ "buyers": [
+  {
+   "buyer": "P-001",
+   "run_id": "39e539ee-bf24-43ed-a9ea-775a3dcd5107",
+   "baseline_eur": 29,
+   "ceiling_eur": 29
+  },
+  {
+   "buyer": "P-002",
+   "run_id": "16142c15-2fa1-4014-a7ed-1aa472b916f0",
+   "baseline_eur": 0,
+   "ceiling_eur": 99
+  },
+  {
+   "buyer": "P-003",
+   "run_id": "69d6c3fe-7f80-41d0-b8a4-c2a8c45c19e9",
+   "baseline_eur": 69,
+   "ceiling_eur": 69
+  },
+  {
+   "buyer": "P-004",
+   "run_id": "8aefb3cf-b9e7-4127-a622-a92d32b43d07",
+   "baseline_eur": 15,
+   "ceiling_eur": 15
+  },
+  {
+   "buyer": "P-005",
+   "run_id": "25e48e79-2612-4915-a383-32cc46c902c3",
+   "baseline_eur": 0,
+   "ceiling_eur": 0
+  },
+  {
+   "buyer": "P-006",
+   "run_id": "c4ba2e6d-4a74-43e4-9581-9162dd07854d",
+   "baseline_eur": 29,
+   "ceiling_eur": 29
+  },
+  {
+   "buyer": "P-007",
+   "run_id": "f31a5ede-ca47-459a-b484-338dcf7d4a40",
+   "baseline_eur": 55,
+   "ceiling_eur": 55
+  },
+  {
+   "buyer": "P-008",
+   "run_id": "b258f2c9-018a-483f-a72d-421f322add28",
+   "baseline_eur": 0,
+   "ceiling_eur": 69
+  },
+  {
+   "buyer": "P-009",
+   "run_id": "43a6459e-fa2e-4ae5-899a-c4ba9af679df",
+   "baseline_eur": 0,
+   "ceiling_eur": 68
+  },
+  {
+   "buyer": "P-010",
+   "run_id": "09c22515-6f98-4ac8-963b-8d6a0ab1b46f",
+   "baseline_eur": 0,
+   "ceiling_eur": 42
+  },
+  {
+   "buyer": "P-011",
+   "run_id": "fb1e72c5-1242-4a72-8936-34405fbe24e3",
+   "baseline_eur": 37.8,
+   "ceiling_eur": 37.8
+  },
+  {
+   "buyer": "P-012",
+   "run_id": "2f01387b-a252-44ee-8975-07a24f79abbd",
+   "baseline_eur": 69,
+   "ceiling_eur": 69
+  },
+  {
+   "buyer": "P-013",
+   "run_id": "44c5c58e-b094-47e3-91d4-56b1d8c15602",
+   "baseline_eur": 0,
+   "ceiling_eur": 65
+  },
+  {
+   "buyer": "P-014",
+   "run_id": "0c0cb308-3297-446e-b2dd-845e7ca88eab",
+   "baseline_eur": 0,
+   "ceiling_eur": 15
+  },
+  {
+   "buyer": "P-015",
+   "run_id": "801c6203-22d3-496b-b5ac-5541f95fd762",
+   "baseline_eur": 69,
+   "ceiling_eur": 69
+  },
+  {
+   "buyer": "P-016",
+   "run_id": "2f7c6f7d-25de-4c70-b928-c062048de141",
+   "baseline_eur": 55,
+   "ceiling_eur": 55
+  },
+  {
+   "buyer": "P-017",
+   "run_id": "b0732a91-e623-4d97-b2c8-dd6c97401151",
+   "baseline_eur": 89,
+   "ceiling_eur": 89
+  },
+  {
+   "buyer": "P-018",
+   "run_id": "bcb72d18-ab17-4051-ab18-b005a2ad59e6",
+   "baseline_eur": 42,
+   "ceiling_eur": 42
+  },
+  {
+   "buyer": "P-019",
+   "run_id": "81fab5eb-ff0a-4ea3-bd69-34d264835d37",
+   "baseline_eur": 0,
+   "ceiling_eur": 0
+  },
+  {
+   "buyer": "P-020",
+   "run_id": "15f68792-3530-42e5-91a4-42bd6d2ade7d",
+   "baseline_eur": 49.5,
+   "ceiling_eur": 52.25
+  }
+ ]
+}

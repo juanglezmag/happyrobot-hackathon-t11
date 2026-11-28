@@ -1,4 +1,11 @@
-"""`hr-opt coach`: run the coach loop on the real platform (or a fake one with --mock)."""
+"""`hr-opt`: the coach's command line.
+
+  hr-opt coach    run coach iterations (observe -> analyze -> diagnose -> hypothesize -> test
+                  -> evaluate -> promote/reject/rollback); --mock runs it offline
+  hr-opt analyze  observe + analyze + diagnose only, on the champion's latest train calls;
+                  prints the report and changes nothing
+  hr-opt ab       A/B two HappyRobot branches (two champions) on the same buyers
+"""
 
 from __future__ import annotations
 
@@ -33,18 +40,76 @@ def _seed_baseline(platform, state, path: Path) -> None:
     print(f"seeded {len(train)} train calls from {path.name}")
 
 
+def _platform(mock: bool):
+    if mock:
+        from hr_opt.coach.fake import FakePlatform
+
+        return FakePlatform()
+    from hr_opt.happyrobot.platform import HappyRobotPlatform
+
+    return HappyRobotPlatform()
+
+
+def _analyze(mock: bool) -> int:
+    """Observe + analyze + diagnose, print the report, change nothing anywhere."""
+    from hr_opt.coach import brain
+    from hr_opt.coach.loop import CoachConfig, State, evaluate
+    from hr_opt.happyrobot.outcome import CallOutcome
+
+    if mock:
+        from hr_opt.coach.fake import FakeBrainClient
+
+        platform, client, state = _platform(True), FakeBrainClient(), State()
+    else:
+        from hr_opt.llm import get_client
+
+        platform, client, state = _platform(False), get_client(), State.load()
+    prompt = platform.get_prompt(platform.ids.dev_branch)
+    train = [CallOutcome(**d) for d in state.train_evidence] if state.champion_prompt == prompt else []
+    if not train:
+        print("no stored train calls for the deployed prompt: measuring it on a coach/ branch")
+        bid = platform.fork(platform.ids.dev_branch, f"coach/analyze-{time.strftime('%Y%m%d-%H%M%S')}")
+        _, outs, scored = evaluate(platform, bid, CoachConfig(repeats=1))
+        split = {s.label: s.split for s in scored}
+        train = [o for o in outs if split.get(o.buyer) == "train"]
+    analysis = brain.analyze(client, train, salt="analyze")
+    ranked = brain.rank_failures(analysis, train)
+    diagnosis, _ = brain.diagnose(client, prompt, train, ranked, analysis, state.lessons, salt="analyze")
+    print(json.dumps({"ranked_failures": ranked[:10], "segments": brain.segments(analysis),
+                      "extra_signals": brain.extra_signals(analysis),
+                      "diagnosis": diagnosis.model_dump()}, indent=1, ensure_ascii=False))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     load_dotenv(ROOT / ".env")
     ap = argparse.ArgumentParser(prog="hr-opt")
     sub = ap.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("coach", help="run coach iterations")
     c.add_argument("--iterations", type=int, default=1)
-    c.add_argument("--repeats", type=int, default=1, help="calls per buyer per side")
+    c.add_argument("--repeats", type=int, default=2, help="calls per buyer per side")
     c.add_argument("--dry-run", action="store_true", help="never promote")
     c.add_argument("--mock", action="store_true", help="fake platform + fake brain (no network)")
     c.add_argument("--seed-baseline", type=Path, help="baseline json with scorer run ids")
     c.add_argument("--until", help="keep iterating until HH:MM (local), then stop")
+    an = sub.add_parser("analyze", help="read-only: analyze + diagnose the champion's train calls")
+    an.add_argument("--mock", action="store_true")
+    ab = sub.add_parser("ab", help="A/B two HappyRobot branches on the same buyers")
+    ab.add_argument("--a", required=True, help="branch name or id (e.g. champion/teddy)")
+    ab.add_argument("--b", required=True, help="branch name or id (e.g. champion/juan)")
+    ab.add_argument("--repeats", type=int, default=2)
+    ab.add_argument("--synthetic", action="store_true", help="also run the SYN-xxx bench")
+    ab.add_argument("--mock", action="store_true")
     args = ap.parse_args(argv)
+
+    if args.cmd == "ab":
+        from hr_opt.coach.ab import report, run_ab
+
+        platform = _platform(args.mock)
+        print(report(run_ab(platform, args.a, args.b, args.repeats, args.synthetic)))
+        return 0
+    if args.cmd == "analyze":
+        return _analyze(args.mock)
 
     from hr_opt.coach.loop import CoachConfig, State, frozen, run_iteration
 

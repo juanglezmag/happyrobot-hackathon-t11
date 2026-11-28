@@ -37,6 +37,11 @@ class FakePlatform:
         self.events: list[tuple] = []
         self._n = 0
 
+    def branches(self) -> list[dict]:
+        names = {"dev": "development-branch"}
+        names.update({e[1]: e[2] for e in self.events if e[0] == "fork"})
+        return [{"id": b, "name": names.get(b, b)} for b in self.prompts]
+
     def get_prompt(self, branch_id: str) -> str:
         return self.prompts[branch_id]
 
@@ -113,7 +118,7 @@ class FakePlatform:
 
 
 class FakeBrainClient:
-    """Answers Diagnosis / Candidate schemas with a fixed, principle-based improvement."""
+    """Answers the Analysis / Diagnosis / Candidate schemas with a fixed, principle-based change."""
 
     supports_cache_salt = False
 
@@ -128,7 +133,15 @@ class FakeBrainClient:
     def create(self, **kw):
         schema = kw["output_config"]["format"]["schema"]
         props = schema.get("properties", {})
-        if "findings" in props:
+        if "calls" in props:
+            body = {"calls": [
+                {"call_id": f"C{i}", "outcome": "lost", "segment": "family",
+                 "went_well": ["clear_opening"], "went_wrong": ["pitched_before_discovery", "no_close"],
+                 "evidence": "Offered a plan before asking anything.",
+                 "extra_signals": [{"name": "questions_before_offer", "value": 0}]}
+                for i in (1, 2, 3)
+            ]}
+        elif "findings" in props:
             body = {
                 "summary": "Pitches before discovery and never closes.",
                 "findings": [
@@ -143,6 +156,8 @@ class FakeBrainClient:
             }
         else:
             body = {
+                "hypothesis": "If the agent asks needs before offering, total sales go up.",
+                "target_failure": "pitched_before_discovery",
                 "prompt_md": self.prompt_md,
                 "expected_effect": "More sales, bigger bundles.",
                 "changes": [

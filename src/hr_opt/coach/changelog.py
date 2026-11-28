@@ -46,6 +46,18 @@ def append_changelog(
             f"- *{f.pattern}* ({', '.join(f.evidence)}): {f.eur_at_stake} "
             f"Root cause: {f.root_cause}"
         )
+    an = st.get("analysis") or {}
+    if an.get("hypothesis"):
+        lines += ["", f"**Hypothesis (one change):** {an['hypothesis']}"]
+    if an.get("ranked_failures"):
+        lines += ["", "**Failures ranked by frequency** (train calls):"]
+        lines += [f"- `{r['tag']}` in {r['calls']} calls ({', '.join(r['examples'])})"
+                  for r in an["ranked_failures"][:6]]
+    if an.get("segments"):
+        seg = "; ".join(f"{k}: {v['won']} won / {v['lost']} lost" for k, v in an["segments"].items())
+        lines += ["", f"**Segments:** {seg}"]
+    if an.get("extra_signals"):
+        lines += ["", f"**Signals the coach chose to watch:** {an['extra_signals']}"]
     lines += ["", "**Change (principles):**"]
     lines += [f"- {c.principle} — {c.why}" for c in candidate.changes]
     if any(k in st for k in ("train", "holdout", "synthetic")):
@@ -61,6 +73,18 @@ def append_changelog(
             "",
             f"Guardrail hits: {st.get('violations', {})}",
         ]
+    mt = st.get("metrics") or {}
+    if mt.get("champion") and mt.get("candidate"):
+        lines += ["", "**Core metrics** (all calls, champion -> candidate):", "",
+                  "| set | orders | total sales | price per order | avg orders |", "|---|---|---|---|---|"]
+        for split in ("train", "holdout", "synthetic", "all"):
+            a, b = mt["champion"].get(split), mt["candidate"].get(split)
+            if a and b:
+                lines.append(
+                    f"| {split} | {a['orders']} -> {b['orders']} | {a['total_sales']:.2f} -> "
+                    f"{b['total_sales']:.2f} | {a['price_per_order']:.2f} -> {b['price_per_order']:.2f} "
+                    f"| {a['avg_orders']:.2f} -> {b['avg_orders']:.2f} |"
+                )
     if "rollback" in st:
         lines.append(f"Rollback evidence: {st['rollback']}")
     runs = []
