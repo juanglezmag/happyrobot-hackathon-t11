@@ -154,3 +154,9 @@ entry does not count as a coach change.
 **Hypothesis (coach):** treat an unconfirmable detail, even one the buyer calls a must-have, as a risk to manage rather than a reason to end the call: settle all-in doubts with the no-other-fees fact, offer a risk-free start (no-commitment base plan, the order without the uncertain item, or the 1 Gb setup waiver), and book a specific callback if the buyer still won't decide.
 **Evidence** (champion copy vs candidate at the same time, 20 public buyers × 2 calls): train −€6.50, holdout −€15.22, all 20 −€21.73 (3 better, 4 worse, p = 0.63); orders 20 → 19 of 40; severe violations 0 → 0.
 **Decision:** rejected (no gain). Development keeps C2. The champion re-measured at €498.50 against its €532 record: inside noise, so no rollback.
+
+## MANUAL rollback · development ← C1 prompt · 2026-11-28 15:00
+
+**Who:** Teddy (team decision), not the coach.
+**What:** development's prompt was restored to C1's, taken from branch `coach/champion-20261128-142620`, through a rollback branch and PR (merge commit `01a22275-e1fd`, auto-deployed). The quote-tool fix (empty discount = 0%) stays. C2 remains on `champion/teddy`.
+**Evidence on record:** in the same-time C2 test, C1 scored €390 and C2 €532 on the 20 public buyers. In C3's run, C2 re-measured at €498.50.

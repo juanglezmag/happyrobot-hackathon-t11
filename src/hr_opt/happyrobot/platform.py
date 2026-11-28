@@ -57,7 +57,7 @@ class HappyRobotPlatform:
     # ------------------------------------------------------------------ helpers
     def session(self) -> str:
         if self._session is None:
-            out = self.hr.start_authoring_session(mode="classic")
+            out = self._call(self.hr.start_authoring_session, mode="classic")
             self._session = out["authoring_session_id"]
         return self._session
 
