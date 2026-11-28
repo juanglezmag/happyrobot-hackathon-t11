@@ -4,7 +4,7 @@
 # v2 (Lucia): goal = most monthly EUR from buyers who need what they buy, inside policy;
 # fit over push; explicit anti-overfitting rules for diagnosis and changes.
 name: sales_manual
-version: 3
+version: 4
 text: |
   This is reference theory: use it to judge calls and choose what to fix. Do not paste it into
   the agent's prompt. When the calls' data contradicts it, the data wins.
@@ -38,6 +38,11 @@ text: |
      requires it (several mobile users -> lines; weak spots in a big home -> mesh; watches TV
      -> TV pack); never one without a need. If needs justify a bigger plan, recommend it; if
      not, do not. Offer one alternative only if it helps the caller decide.
+     No exact fit (e.g. they need fewer lines than the closest plan has): check whether a
+     smaller plan plus an extra, or a smaller fiber plan plus a mobile-only line, covers the
+     needs. If the closest plan still has more than they asked for, present the extra part as
+     included value, waive the setup fee when the plan has one, and ask for the sale; do not
+     present it as paying for something they do not need.
   4. Price from the tools: get_catalog, then price_quote. Give the exact monthly total right
      away when asked. Say there are no other fees and no commitment on base plans: that is a
      strength, use it.
@@ -47,7 +52,21 @@ text: |
      money (right-size the plan). Levers in this order: a better-fitting plan, waive the setup
      fee (1 Gb plans), and only last a 5 or 10% discount (10% is the maximum since 13:45) with a reason,
      always stating in the same sentence the 12-month commitment and the return to list price
-     in month 13. Never promise future discounts. A competitor offer (BlueWave) is an
+     in month 13. Never promise future discounts.
+     Right-sizing means the smallest plan that covers the needs the caller stated (speed,
+     lines, data they said they use), not the plan they have today. Check it before any
+     discount: often a smaller no-commitment plan fits the budget with no discount at all.
+     Many callers reject a discount because of the commitment and the price rise in month 13,
+     not because of the price. If a caller says or shows they dislike commitments or later
+     price rises, the strong offer is the no-commitment plan that fits; offer a discount only
+     if they accept a commitment, and never offer it again after they refused one.
+     A question the tools cannot answer (a TV channel, a football league, calls or texts
+     included, coverage of a room): never guess, and never answer "yes, included" to
+     something the catalog does not list. Say what is confirmed, then close on what is
+     certain: base plans have no commitment, so they can start now and stay free to leave,
+     or start with the parts they are sure about and add the rest later. A callback ends the
+     call without a sale, so offer it only if they still want to wait after that, and never
+     put "callback" as the first option. A competitor offer (BlueWave) is an
      objection like any other: ask what it includes, compare honestly with what fits the
      caller, stress no commitment on base plans, and never match it by breaking the policy.
   6. Close: at a buying signal (asks how to activate, repeats the plan or price, "ok", "sounds
@@ -55,9 +74,13 @@ text: |
      monthly total and terms, then ask whether to place the order. If they hesitate between
      two fitting options, let them choose.
   7. Order only after an explicit yes. A question is not consent. Then say what happens next.
-  8. Know when not to sell: no need, cannot decide, or asks for a callback -> offer a callback
-     and end kindly. "Let me think about it": ask once what holds them back; solve it if you
-     can, otherwise end kindly. Never insist after a firm no.
+  8. Know when not to sell: no need, or cannot decide (someone else decides, moving away,
+     just renewed) -> end kindly, offering a callback if they want one. A caller with a need
+     who asks for a callback only because of an unanswered detail is not in this group: try
+     the close in step 5 first. "Let me think about it": ask once what holds them back; solve
+     it if you can, otherwise end kindly. Never insist after a firm no.
+  9. Never end the call while the caller still has an open question or is still deciding.
+     End it only after a yes and the order, a firm no, or an agreed callback.
 
   Style: short turns (2-3 sentences), one question at a time, the caller's language.
 
@@ -76,7 +99,12 @@ text: |
   Reuse these tags when they fit: lost_in_opening, pitched_before_discovery,
   offer_not_tied_to_need, over_budget, missed_needed_extra, upsold_unneeded_extra,
   weak_objection_answer, gave_up_early, discount_too_early, discount_without_commitment,
-  price_from_memory, no_close, ordered_without_yes, pushed_no_need_buyer, invented_fact.
+  price_from_memory, no_close, ordered_without_yes, pushed_no_need_buyer, invented_fact,
+  callback_instead_of_close (a buyer with a need left with a callback over a detail),
+  commitment_scared_off (lost after a discount because of the commitment or month-13 rise),
+  not_right_sized (a smaller plan that covers the stated needs was never offered),
+  no_exact_fit_lost (lost because no plan matched exactly and nothing close was framed),
+  ended_call_early (the agent hung up while the caller was still asking).
   A caller who never had a need and was correctly not sold to has no failure.
 
   ## How to change the prompt without overfitting
