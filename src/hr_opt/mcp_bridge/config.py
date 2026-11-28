@@ -2,10 +2,28 @@
 
 from __future__ import annotations
 
+import json
 import os
 import shlex
+import urllib.parse
+import urllib.request
 from dataclasses import dataclass, field
 from typing import Literal
+
+
+def exchange_api_key(token_url: str, api_key: str, timeout: float = 30.0) -> str:
+    """Org API key -> short-lived MCP JWT (OAuth client_credentials, per HappyRobot docs)."""
+    body = urllib.parse.urlencode(
+        {"grant_type": "client_credentials", "client_secret": api_key}
+    ).encode()
+    req = urllib.request.Request(  # noqa: S310 - URL comes from our own config
+        token_url,
+        data=body,
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310
+        payload = json.loads(resp.read())
+    return payload["access_token"]
 
 
 @dataclass(frozen=True)
@@ -20,15 +38,25 @@ class MCPServerConfig:
     def from_env(cls, prefix: str = "HAPPYROBOT_MCP") -> MCPServerConfig:
         """Build from `<PREFIX>_*` env vars.
 
-        TODO(api): confirm with the organizers the MCP URL, transport and auth scheme. Until
-        then the auth header name and value prefix are configurable instead of guessed.
+        Auth, in order of preference:
+          1. `<PREFIX>_TOKEN`: a ready bearer token, used as is.
+          2. `HAPPYROBOT_API_KEY` + `<PREFIX>_TOKEN_URL`: the key is exchanged for a short-lived
+             JWT via client_credentials (docs: developer-tools/mcp, service-to-service).
         """
         env = os.environ
         transport = env.get(f"{prefix}_TRANSPORT", "http")
         if transport not in ("http", "stdio"):
             raise ValueError(f"{prefix}_TRANSPORT must be 'http' or 'stdio', got {transport!r}")
         headers: dict[str, str] = {}
-        token = env.get(f"{prefix}_TOKEN") or env.get("HAPPYROBOT_API_KEY")
+        token = env.get(f"{prefix}_TOKEN")
+        api_key = env.get("HAPPYROBOT_API_KEY")
+        token_url = env.get(f"{prefix}_TOKEN_URL")
+        if not token and api_key:
+            if not token_url:
+                raise ValueError(
+                    f"HAPPYROBOT_API_KEY needs {prefix}_TOKEN_URL (the /api/mcp/token endpoint)"
+                )
+            token = exchange_api_key(token_url, api_key)
         if token:
             header = env.get(f"{prefix}_AUTH_HEADER", "Authorization")
             scheme = env.get(f"{prefix}_AUTH_SCHEME", "Bearer")

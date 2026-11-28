@@ -93,9 +93,30 @@ def test_agent_loop_uses_code_not_direct_mcp(servers, tmp_path):
 
 def test_config_from_env(monkeypatch):
     monkeypatch.setenv("HAPPYROBOT_MCP_URL", "https://example.invalid/mcp")
-    monkeypatch.setenv("HAPPYROBOT_API_KEY", "k")
+    monkeypatch.setenv("HAPPYROBOT_MCP_TOKEN", "k")
     cfg = MCPServerConfig.from_env()
     assert cfg.transport == "http" and cfg.headers == {"Authorization": "Bearer k"}
     monkeypatch.delenv("HAPPYROBOT_MCP_URL")
     with pytest.raises(ValueError):
         MCPServerConfig.from_env()
+
+
+def test_api_key_is_exchanged_for_token(monkeypatch):
+    from hr_opt.mcp_bridge import config
+
+    seen = {}
+
+    def fake_exchange(url, key, timeout=30.0):
+        seen.update(url=url, key=key)
+        return "jwt"
+
+    monkeypatch.setattr(config, "exchange_api_key", fake_exchange)
+    monkeypatch.setenv("HAPPYROBOT_MCP_URL", "https://example.invalid/mcp")
+    monkeypatch.delenv("HAPPYROBOT_MCP_TOKEN", raising=False)
+    monkeypatch.setenv("HAPPYROBOT_API_KEY", "sk_live_x")
+    with pytest.raises(ValueError, match="TOKEN_URL"):
+        MCPServerConfig.from_env()
+    monkeypatch.setenv("HAPPYROBOT_MCP_TOKEN_URL", "https://example.invalid/api/mcp/token")
+    cfg = MCPServerConfig.from_env()
+    assert cfg.headers == {"Authorization": "Bearer jwt"}
+    assert seen == {"url": "https://example.invalid/api/mcp/token", "key": "sk_live_x"}
