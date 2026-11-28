@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nimbus Coach Results</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<nav class="side" id="side" aria-label="Pages">
+  <div class="brand"><span class="brand-dot"></span><div><b>Nimbus Coach</b><small>Agents coaching agents</small></div></div>
+  <a href="#overview" data-page="overview"><i>◉</i>Overview</a>
+  <a href="#story" data-page="story"><i>▤</i>The story</a>
+  <a href="#evolution" data-page="evolution"><i>↗</i>Evolution</a>
+  <a href="#before" data-page="before"><i>⇄</i>Before vs now</a>
+  <a href="#coverage" data-page="coverage"><i>▦</i>Coverage map</a>
+  <a href="#leak" data-page="leak"><i>⏷</i>Where sales leak</a>
+  <a href="#specs" data-page="specs"><i>✶</i>Plan spec sheet</a>
+  <a href="#calllog" data-page="calllog"><i>☎</i>Call log</a>
+  <a href="#network" data-page="network"><i>⟳</i>Network updates</a>
+  <a href="#fees" data-page="fees"><i>✓</i>No hidden fees</a>
+  <button class="present-btn" id="presentBtn" type="button">▶ Presentation <kbd>P</kbd></button>
+  <p class="side-foot" id="sideFoot">Loading data…</p>
+</nav>
+
+<main id="main">
+  <!-- OVERVIEW -->
+  <section class="page" id="page-overview" data-slide="overview">
+    <header class="top">
+      <div><h1>Did the Sales Agent get better?</h1><p class="muted" id="ovSub">—</p></div>
+      <div class="live"><span class="pulse"></span>LIVE <span id="updated">—</span></div>
+    </header>
+    <div class="ov-grid">
+      <div class="card hero" id="hero">
+        <div class="hero-top"><span class="callee" id="heroVersions">Sales Agent</span><span class="muted">close rate · held-out buyers</span></div>
+        <div class="hero-num"><span id="heroFrom">—</span><span class="arrow">→</span><span id="heroTo" class="grad">—</span></div>
+        <div class="hero-delta" id="heroDelta">—</div>
+        <p class="muted small" id="heroNote">measured on held-out buyers the Coach never saw</p>
+        <div class="hero-stats" id="heroStats"></div>
+      </div>
+      <div class="criteria" id="criteria"></div>
+    </div>
+    <div class="kpis" id="kpis"></div>
+    <div class="ov-bottom">
+      <div class="card"><div class="card-h">Coach loop</div><div class="loop" id="loop"></div><p class="small" id="loopHyp">—</p></div>
+      <div class="card"><div class="card-h">Close rate by version · public buyers</div><div id="spark" class="spark"></div></div>
+    </div>
+  </section>
+
+  <!-- STORY -->
+  <section class="page" id="page-story">
+    <article class="chapter" id="ch-start" data-slide="ch1"><span class="ch-n">Chapter 1</span><h2 data-copy="chapters.start.title"></h2><p class="lead" data-copy="chapters.start.intro"></p><div id="chStart"></div></article>
+    <article class="chapter" id="ch-coach"><span class="ch-n">Chapter 2</span><h2 data-copy="chapters.coach.title"></h2><p class="lead" data-copy="chapters.coach.intro"></p><div id="chCoach"></div></article>
+    <article class="chapter" id="ch-journey"><span class="ch-n">Chapter 3</span><h2 data-copy="chapters.journey.title"></h2><p class="lead" data-copy="chapters.journey.intro"></p><div id="chJourney"></div></article>
+    <article class="chapter" id="ch-trans" data-slide="ch4"><span class="ch-n">Chapter 4</span><h2 data-copy="chapters.transformation.title"></h2><p class="lead" data-copy="chapters.transformation.intro"></p><div id="chTrans"></div></article>
+    <article class="chapter" id="ch-proof" data-slide="ch5"><span class="ch-n">Chapter 5</span><h2 data-copy="chapters.proof.title"></h2><p class="lead" data-copy="chapters.proof.intro"></p><div id="chProof"></div></article>
+    <article class="chapter" id="ch-next"><span class="ch-n">Chapter 6</span><h2 data-copy="chapters.next.title"></h2><p class="lead" data-copy="chapters.next.intro"></p><div id="chNext"></div></article>
+  </section>
+
+  <section class="page" id="page-evolution"><h1>Evolution</h1><p class="muted">Close rate of every agent version on the 20 public buyers. The band is the min–max across runs of the same prompt. Dashed lines are merges into main.</p><div class="card"><div id="evo" class="chart-lg"></div></div><div id="evoTable"></div></section>
+  <section class="page" id="page-before"><h1>Before vs now</h1><p class="muted" id="beforeSub">—</p><div id="beforeBody"></div></section>
+  <section class="page" id="page-coverage"><h1>Coverage map</h1><p class="muted">Close rate by budget × buyer type, starting agent vs current.</p><div id="coverageBody"></div></section>
+  <section class="page" id="page-leak"><h1>Where sales leak</h1><p class="muted">Ring → Opening → Discovery → Offer → Objection → Close.</p><div id="leakBody"></div></section>
+  <section class="page" id="page-specs"><h1>Plan spec sheet</h1><p class="muted">The 5 sales behaviors, detected in the transcripts by the rules in <code>rules/sales.toml</code>.</p><div id="specsBody"></div></section>
+  <section class="page" id="page-calllog"><h1>Call log</h1><p class="muted">Every Coach decision, newest first. Click a row to see the details.</p><div id="calllogBody"></div></section>
+  <section class="page" id="page-network"><h1>Network updates</h1><p class="muted">Every pull request merged into main, newest first.</p><div class="filters"><label>Person <select id="fPerson"></select></label><label>Part of the system <select id="fArea"></select></label></div><div id="networkBody"></div></section>
+  <section class="page" id="page-fees"><h1>No hidden fees</h1><p class="muted">Red lines crossed, cost and call length.</p><div id="feesBody"></div></section>
+</main>
+
+<div class="tip" id="tip" hidden></div>
+<div class="present-hint" id="presentHint" hidden>← → to move · Esc to exit</div>
+<script src="app.js"></script>
+</body>
+</html>
