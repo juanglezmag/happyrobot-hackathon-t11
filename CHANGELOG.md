@@ -181,3 +181,8 @@ Manual workflow changes, not the coach. Each was A/B-tested against C5 (champion
 - **C7, clearer price_quote description and parameter guidance:** +€2.15 per buyer (3 better, 2 worse, p = 0.47); orders 21 → 22. No real difference, not promoted.
 
 **Decision:** development stays on C5 for the 16:00 freeze. C5 re-measured at €550.00 and €584.93 per buyer in these two runs, close to its €636.42 promotion result.
+
+## MANUAL · model change proposed · 2026-11-28 15:38
+
+**What:** the sales agent's prompt node would run on gpt-6.1-sol instead of gpt-5.6-luna. Prompt text (C5), tools and workflow are unchanged. HappyRobot PR #11 from `models/gpt-6.1-sol`, open and not merged. The same edit also sits uncommitted on development-branch.
+**Evidence:** none yet; not measured on the buyer bench.
