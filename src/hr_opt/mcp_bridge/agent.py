@@ -1,9 +1,9 @@
 """Code-mode agent: Claude reads tool signatures and writes Python; it never calls MCP directly.
 
-The model sees three local tools only:
-  search_tools(query)  -> names + one-line summaries from the generated catalog
-  read_tools(names)    -> full signatures and docstrings
-  run_python(code)     -> runs code that imports `servers.<name>`; returns what it printed
+The model sees two local tools only:
+  describe(query)  -> what exists: names + summaries, or full signatures/docstrings
+  perform(code)    -> runs Python that imports `servers.<name>`; returns what it printed
+Everything else (filtering, aggregation, chaining calls, writes) is code the model writes.
 
 Large intermediate data stays inside Python (or files in the workdir), not in the context.
 """
@@ -28,10 +28,11 @@ You operate a HappyRobot voice/sales agent through Python code.
 
 The platform's MCP tools are available as plain Python functions in the module
 `servers.{module}` (e.g. `from servers.{module} import get_agent`). You do not call them as
-tools. Instead:
-1. Use `search_tools` and `read_tools` to find the functions you need and their exact
-   signatures. Read before you call; never guess argument names.
-2. Use `run_python` to execute a script that imports and calls them. Chain several calls in
+tools. You have exactly two tools:
+1. `describe` finds the functions you need and their exact signatures. Pass '' to list all,
+   keywords to search, or exact function names to read their full signature and docstring.
+   Describe before you call; never guess argument names.
+2. `perform` executes a script that imports and calls them. Chain several calls in
    one script, filter and aggregate in Python, and print only the compact result you need
    (counts, ids, short excerpts). Never print whole transcripts or large payloads.
 3. Scripts run in a persistent working directory: save large intermediate data to JSON files
@@ -46,32 +47,22 @@ Rules:
 
 TOOLS: list[dict[str, Any]] = [
     {
-        "name": "search_tools",
+        "name": "describe",
         "description": (
-            "Search the generated HappyRobot function catalog. Returns matching function "
-            "names with one-line summaries. Empty query lists everything."
+            "Inspect the generated HappyRobot function catalog. '' lists every function with a "
+            "one-line summary; keywords search; exact function names (space or comma separated) "
+            "return full signatures and docstrings. Few matches also include full signatures."
         ),
         "input_schema": {
             "type": "object",
-            "properties": {"query": {"type": "string", "description": "Keywords, or ''."}},
+            "properties": {"query": {"type": "string", "description": "Keywords, names, or ''."}},
             "required": ["query"],
             "additionalProperties": False,
         },
         "strict": True,
     },
     {
-        "name": "read_tools",
-        "description": "Return full Python signatures and docstrings for the given functions.",
-        "input_schema": {
-            "type": "object",
-            "properties": {"names": {"type": "array", "items": {"type": "string"}}},
-            "required": ["names"],
-            "additionalProperties": False,
-        },
-        "strict": True,
-    },
-    {
-        "name": "run_python",
+        "name": "perform",
         "description": (
             "Execute a Python script. It can import the generated functions from "
             "`servers.<module>`. Returns stdout (truncated) and, on failure, stderr."
@@ -114,11 +105,23 @@ class CodeModeAgent:
         self.max_turns = max_turns
         catalog_path = servers_root / self.module / "catalog.json"
         if not catalog_path.exists():
-            raise FileNotFoundError(f"{catalog_path} missing. Run `uv run hr-opt mcp sync` first.")
+            raise FileNotFoundError(
+                f"{catalog_path} missing. Run `uv run python -m hr_opt.mcp_bridge.sync` first."
+            )
         self.catalog: list[dict[str, str]] = json.loads(catalog_path.read_text())
 
     # --- local tools -------------------------------------------------------------------
-    def search_tools(self, query: str) -> str:
+    FULL_DOC_LIMIT = 5
+
+    def _full(self, c: dict[str, str]) -> str:
+        return f"def {c['signature']}:\n    {c['doc']}"
+
+    def describe(self, query: str) -> str:
+        by_name = {c["function"]: c for c in self.catalog} | {c["name"]: c for c in self.catalog}
+        tokens = query.replace(",", " ").split()
+        if tokens and all(t in by_name for t in tokens):
+            body = "\n\n".join(self._full(by_name[t]) for t in tokens)
+            return f"from servers.{self.module} import ...\n\n{body}"
         words = query.lower().split()
         hits = [
             c
@@ -127,19 +130,12 @@ class CodeModeAgent:
         ]
         if not hits:
             return f"No matches for {query!r}. {len(self.catalog)} functions exist; try ''."
+        if len(hits) <= self.FULL_DOC_LIMIT and words:
+            body = "\n\n".join(self._full(c) for c in hits)
+            return f"from servers.{self.module} import ...\n\n{body}"
         return "\n".join(f"{c['function']}: {c['summary']}" for c in hits)
 
-    def read_tools(self, names: list[str]) -> str:
-        by_name = {c["function"]: c for c in self.catalog} | {c["name"]: c for c in self.catalog}
-        out = []
-        for n in names:
-            c = by_name.get(n)
-            out.append(
-                f"def {c['signature']}:\n    {c['doc']}" if c else f"{n}: not found (search first)"
-            )
-        return f"from servers.{self.module} import ...\n\n" + "\n\n".join(out)
-
-    def run_python(self, code: str) -> str:
+    def perform(self, code: str) -> str:
         res = run_python(
             code,
             servers_root=self.servers_root,
@@ -150,12 +146,10 @@ class CodeModeAgent:
 
     def _dispatch(self, name: str, args: dict[str, Any]) -> tuple[str, bool]:
         try:
-            if name == "search_tools":
-                return self.search_tools(args["query"]), False
-            if name == "read_tools":
-                return self.read_tools(list(args["names"])), False
-            if name == "run_python":
-                return self.run_python(args["code"]), False
+            if name == "describe":
+                return self.describe(args["query"]), False
+            if name == "perform":
+                return self.perform(args["code"]), False
             return f"Unknown tool {name}", True
         except Exception as e:  # report to the model, don't crash the loop
             return f"{type(e).__name__}: {e}", True

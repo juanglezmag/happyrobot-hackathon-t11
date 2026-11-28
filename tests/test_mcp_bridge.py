@@ -54,14 +54,14 @@ def test_sandbox_reports_errors_and_truncates(tmp_path):
 
 
 class _FakeClaude:
-    """Scripted stand-in for anthropic.Anthropic: search -> read -> run -> answer."""
+    """Scripted stand-in for anthropic.Anthropic: describe -> describe -> perform -> answer."""
 
     def __init__(self):
         script = "from servers.happyrobot import list_agents\nprint(len(list_agents()))"
         self._turns = [
-            [_tool("1", "search_tools", {"query": "agent"})],
-            [_tool("2", "read_tools", {"names": ["list_agents"]})],
-            [_tool("3", "run_python", {"code": script})],
+            [_tool("1", "describe", {"query": "agent"})],
+            [_tool("2", "describe", {"query": "list_agents"})],
+            [_tool("3", "perform", {"code": script})],
             [SimpleNamespace(type="text", text="There is 1 agent.")],
         ]
         self.seen: list = []
@@ -83,7 +83,7 @@ def test_agent_loop_uses_code_not_direct_mcp(servers, tmp_path):
     agent = CodeModeAgent(CFG, servers_root=servers, workdir=tmp_path / "w", client=fake)
     run = agent.run("How many agents are there?")
     assert run.final_text == "There is 1 agent."
-    assert [s["tool"] for s in run.steps] == ["search_tools", "read_tools", "run_python"]
+    assert [s["tool"] for s in run.steps] == ["describe", "describe", "perform"]
     assert run.steps[2]["output"].strip() == "1"
     assert "def list_agents" in run.steps[1]["output"]
     assert not any(s["error"] for s in run.steps)
