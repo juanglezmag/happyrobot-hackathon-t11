@@ -114,9 +114,33 @@ def test_api_key_is_exchanged_for_token(monkeypatch):
     monkeypatch.setenv("HAPPYROBOT_MCP_URL", "https://example.invalid/mcp")
     monkeypatch.delenv("HAPPYROBOT_MCP_TOKEN", raising=False)
     monkeypatch.setenv("HAPPYROBOT_API_KEY", "sk_live_x")
-    with pytest.raises(ValueError, match="TOKEN_URL"):
-        MCPServerConfig.from_env()
+    assert MCPServerConfig.from_env().oauth  # key without token URL: fall back to OAuth login
     monkeypatch.setenv("HAPPYROBOT_MCP_TOKEN_URL", "https://example.invalid/api/mcp/token")
     cfg = MCPServerConfig.from_env()
     assert cfg.headers == {"Authorization": "Bearer jwt"}
     assert seen == {"url": "https://example.invalid/api/mcp/token", "key": "sk_live_x"}
+
+
+def test_no_credentials_means_oauth_login(monkeypatch):
+    for v in ("HAPPYROBOT_MCP_TOKEN", "HAPPYROBOT_API_KEY", "HAPPYROBOT_MCP_TOKEN_URL"):
+        monkeypatch.delenv(v, raising=False)
+    monkeypatch.setenv("HAPPYROBOT_MCP_URL", "https://example.invalid/mcp")
+    cfg = MCPServerConfig.from_env()
+    assert cfg.oauth and not cfg.headers
+
+
+def test_file_token_storage_roundtrip(tmp_path):
+    import anyio
+    from mcp.shared.auth import OAuthToken
+
+    from hr_opt.mcp_bridge.oauth import FileTokenStorage
+
+    store = FileTokenStorage(tmp_path / "sub" / "oauth.json")
+
+    async def go():
+        assert await store.get_tokens() is None
+        await store.set_tokens(OAuthToken(access_token="a", token_type="Bearer"))
+        return await store.get_tokens()
+
+    assert anyio.run(go).access_token == "a"
+    assert (tmp_path / "sub" / "oauth.json").stat().st_mode & 0o777 == 0o600

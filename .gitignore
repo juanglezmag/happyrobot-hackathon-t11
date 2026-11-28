@@ -22,3 +22,6 @@ runs/*
 # Coverage artifacts
 .coverage
 htmlcov/
+
+# OAuth tokens from the MCP login
+.hr_opt/

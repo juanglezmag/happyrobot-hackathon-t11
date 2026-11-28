@@ -13,6 +13,7 @@ from mcp.client.stdio import stdio_client
 from mcp.client.streamable_http import streamable_http_client
 
 from hr_opt.mcp_bridge.config import MCPServerConfig
+from hr_opt.mcp_bridge.oauth import build_provider
 
 
 class MCPToolError(RuntimeError):
@@ -42,9 +43,12 @@ def _normalize(result: Any) -> Any:
 class MCPClient:
     """Opens a short-lived session per operation: simple and robust for batch-style scripts."""
 
-    def __init__(self, config: MCPServerConfig, timeout: float = 120.0) -> None:
+    def __init__(
+        self, config: MCPServerConfig, timeout: float = 120.0, interactive: bool = False
+    ) -> None:
         self.config = config
         self.timeout = timeout
+        self.interactive = interactive  # True only for the one-time browser login
 
     @asynccontextmanager
     async def _session(self):
@@ -55,8 +59,9 @@ class MCPClient:
                 await s.initialize()
                 yield s
         else:
+            auth = build_provider(cfg.url, interactive=self.interactive) if cfg.oauth else None
             async with (
-                httpx2.AsyncClient(headers=cfg.headers, timeout=self.timeout) as http,
+                httpx2.AsyncClient(headers=cfg.headers, timeout=self.timeout, auth=auth) as http,
                 streamable_http_client(cfg.url, http_client=http) as streams,
             ):
                 read, write = streams[0], streams[1]

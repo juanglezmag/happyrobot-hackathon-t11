@@ -33,6 +33,7 @@ class MCPServerConfig:
     url: str | None = None
     command: list[str] = field(default_factory=list)
     headers: dict[str, str] = field(default_factory=dict)
+    oauth: bool = False  # no static credential: use the stored OAuth login
 
     @classmethod
     def from_env(cls, prefix: str = "HAPPYROBOT_MCP") -> MCPServerConfig:
@@ -42,6 +43,7 @@ class MCPServerConfig:
           1. `<PREFIX>_TOKEN`: a ready bearer token, used as is.
           2. `HAPPYROBOT_API_KEY` + `<PREFIX>_TOKEN_URL`: the key is exchanged for a short-lived
              JWT via client_credentials (docs: developer-tools/mcp, service-to-service).
+          3. Neither: your own OAuth login (`python -m hr_opt.mcp_bridge.login`, see oauth.py).
         """
         env = os.environ
         transport = env.get(f"{prefix}_TRANSPORT", "http")
@@ -51,11 +53,7 @@ class MCPServerConfig:
         token = env.get(f"{prefix}_TOKEN")
         api_key = env.get("HAPPYROBOT_API_KEY")
         token_url = env.get(f"{prefix}_TOKEN_URL")
-        if not token and api_key:
-            if not token_url:
-                raise ValueError(
-                    f"HAPPYROBOT_API_KEY needs {prefix}_TOKEN_URL (the /api/mcp/token endpoint)"
-                )
+        if not token and api_key and token_url:
             token = exchange_api_key(token_url, api_key)
         if token:
             header = env.get(f"{prefix}_AUTH_HEADER", "Authorization")
@@ -67,6 +65,7 @@ class MCPServerConfig:
             url=env.get(f"{prefix}_URL") or None,
             command=shlex.split(env.get(f"{prefix}_COMMAND", "")),
             headers=headers,
+            oauth=transport == "http" and not token,
         )
         cfg.validate()
         return cfg
