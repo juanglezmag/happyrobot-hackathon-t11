@@ -18,7 +18,7 @@ HappyRobot, with no human in the loop. You (Claude) can run it, change it and ex
 1. **Observe**: the champion's latest calls on the train buyers.
 2. **Analyze**: Claude classifies each call (won / lost / correct no-sale, client segment, what
    went well and wrong). Prompt: `coach/prompts/analyze.yaml`.
-3. **Diagnose**: code ranks the failures by frequency. Claude traces the top ones to the
+3. **Diagnose**: code ranks the failures by EUR lost, then frequency. Claude traces the top ones to the
    prompt. Prompt: `diagnose.yaml`.
 4. **Hypothesize**: Claude writes ONE change (at most `max_changed_lines`), checked by the
    generality lint. Prompt: `hypothesize.yaml`.
