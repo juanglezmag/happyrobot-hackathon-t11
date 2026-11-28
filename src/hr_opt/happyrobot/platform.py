@@ -225,11 +225,18 @@ class HappyRobotPlatform:
     ) -> list[CallOutcome]:
         """Recover results already on a branch: the newest `repeats` finished runs per test.
         Used when an evaluation's calls ran but its process died before collecting them."""
+        # The runs lookup returns a test's runs on EVERY branch that shares it (public tests have
+        # the same id on all forks of development), newest first. Keep only this branch's runs.
+        # (2026-11-28: without this, C0 and the start measurement collected a teammate's runs.)
+        name = next((b.get("name") for b in self.branches() if b.get("id") == branch_id), None)
+        if not name:
+            raise RuntimeError(f"branch {branch_id} not found: cannot attribute its runs")
         jobs: list[tuple[str, str]] = []
         done: dict[str, dict] = {}
         for label, tid in tests:
             finished = [r for r in self._runs(branch_id, tid)
-                        if r.get("status") in ("completed", "failed", "canceled")][:repeats]
+                        if r.get("branch_name") == name
+                        and r.get("status") in ("completed", "failed", "canceled")][:repeats]
             for r in finished:
                 done[r["id"]] = r
                 jobs.append((label, r["id"]))

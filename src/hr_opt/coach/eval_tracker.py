@@ -163,6 +163,44 @@ def points_and_compare(champion: str) -> tuple[list[dict], list[dict]]:
     return pts, compare
 
 
+def buyers_rows(champion: str) -> list[dict]:
+    """Per buyer and version: mean EUR over repeats, set (public/synthetic), ceiling."""
+    from statistics import mean
+
+    slug = re.sub(r"[^A-Za-z0-9_.-]+", "_", champion)
+    cdir = ROOT / "runs" / "champions" / slug
+    pub_ceiling = {}
+    base = sorted((ROOT / "runs").glob("baseline_public_*.json"))
+    if base:
+        pub_ceiling = {b["buyer"]: b["ceiling_eur"] for b in json.loads(base[-1].read_text())["buyers"]}
+    sources: list[tuple[str, int, Path]] = []
+    start = ROOT / "runs" / "evals" / "measure-start.json"
+    if start.exists():
+        sources.append(("Start", 0, start))
+    for e in _history(cdir / "history.jsonl"):
+        it = e.get("iteration")
+        for side, order in (("champion", 1), ("candidate", 2)):
+            f = cdir / "evidence" / f"it{it}-{side}.json"
+            if f.exists():
+                sources.append((f"C{it - 1} {side}", it * 10 + order, f))
+    rows: list[dict] = []
+    for version, order, f in sources:
+        acc: dict[str, list[float]] = defaultdict(list)
+        split: dict[str, str] = {}
+        for r in _scored(f):
+            if r.get("error") is None:
+                acc[r["label"]].append(r["eur"])
+                split[r["label"]] = r["split"]
+        for buyer, vals in acc.items():
+            is_syn = split[buyer] == "synthetic"
+            rows.append({"version": version, "order": order, "buyer": buyer,
+                         "set": "synthetic" if is_syn else "public",
+                         "group": FAMILY_NAME.get(FAMILY.get(buyer, ""), "") if is_syn else split[buyer],
+                         "eur": round(mean(vals), 2),
+                         "ceiling": CEIL.get(buyer) if is_syn else pub_ceiling.get(buyer)})
+    return rows
+
+
 def _latest_local() -> dict:
     files = sorted((ROOT / "runs" / "evals").glob("local-*.json"))
     return json.loads(files[-1].read_text()) if files else {}
@@ -222,9 +260,10 @@ def main() -> None:
     args = ap.parse_args()
     it, fam, bars = build(args.champion)
     pts, cmp_ = points_and_compare(args.champion)
+    buyers = buyers_rows(args.champion)
     OUT.mkdir(parents=True, exist_ok=True)
     for name, rows in (("eval_iterations", it), ("eval_families", fam), ("eval_bars", bars),
-                       ("eval_points", pts), ("eval_compare", cmp_)):
+                       ("eval_points", pts), ("eval_compare", cmp_), ("eval_buyers", buyers)):
         (OUT / f"{name}.json").write_text(json.dumps(rows, indent=1, ensure_ascii=False))
     print(f"{len(it)} iteration rows, {len(fam)} family rows, {len(bars)} bars -> {OUT}")
 

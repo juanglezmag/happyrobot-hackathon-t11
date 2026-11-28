@@ -33,7 +33,11 @@ class FlakyHR:
 
     def get_adversarial_test_runs(self, **kw):
         self._maybe_fail()
-        return {"runs": {"runs": [{"id": r, "status": "completed", "target_run_id": f"t-{r}"} for r in self.started]}}
+        return {"runs": {"runs": [{"id": r, "status": "completed", "target_run_id": f"t-{r}",
+                                   "branch_name": "mine"} for r in self.started]}}
+
+    def get_workflows(self, **kw):
+        return {"workflow": {"branches": [{"id": "b", "name": "mine"}, {"id": "o", "name": "other"}]}}
 
     def view_run(self, **kw):
         self._maybe_fail()
@@ -71,3 +75,19 @@ def test_collect_recovers_finished_runs_without_starting_new_ones():
     outs = _plat(hr).collect("b", [("P-001", "t1")], repeats=2)
     assert len(outs) == 2 and all(o.error is None for o in outs)
     assert hr.started == ["old1", "old2", "old3"]  # nothing was started
+
+
+def test_collect_ignores_runs_from_other_branches():
+    hr = FlakyHR(fail_every=1000)
+
+    def runs(**kw):  # newest first: another branch's runs come before ours
+        return {"runs": {"runs": [
+            {"id": "x1", "status": "completed", "target_run_id": "tx1", "branch_name": "other"},
+            {"id": "x2", "status": "completed", "target_run_id": "tx2", "branch_name": "other"},
+            {"id": "m1", "status": "completed", "target_run_id": "tm1", "branch_name": "mine"},
+        ]}}
+
+    hr.get_adversarial_test_runs = runs
+    outs = _plat(hr).collect("b", [("P-001", "t1")], repeats=2)
+    assert [o.run_id for o in outs if o.error is None] == ["tm1"]
+    assert sum(o.error is not None for o in outs) == 1  # the missing second run is reported, not borrowed
