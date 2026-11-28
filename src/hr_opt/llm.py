@@ -222,6 +222,20 @@ def _kwargs(
     return kw
 
 
+# Token usage of every structured call in this process, for the eval spend ledger.
+USAGE: dict[str, int] = {"input_tokens": 0, "output_tokens": 0, "calls": 0}
+
+
+def _record_usage(response: Any) -> None:
+    u = getattr(response, "usage", None)
+    if u is None:
+        return
+    get = (lambda k: u.get(k, 0)) if isinstance(u, dict) else (lambda k: getattr(u, k, 0) or 0)
+    USAGE["input_tokens"] += int(get("input_tokens") or 0) + int(get("cache_read_input_tokens") or 0) + int(get("cache_creation_input_tokens") or 0)
+    USAGE["output_tokens"] += int(get("output_tokens") or 0)
+    USAGE["calls"] += 1
+
+
 RETRY_NOTE = (
     "Your previous answer could not be used: {error}\n"
     "Return the same answer again as one JSON object that matches the schema exactly: every "
@@ -271,6 +285,7 @@ def structured_call(
             # The retry says what was wrong instead of repeating the same failure at the same price.
             kw = {**kw, "messages": _with_retry_note(kw["messages"], RETRY_NOTE.format(error=str(last)[:500]))}
         response = client.messages.create(**kw)
+        _record_usage(response)
         _check_stop(response)
         text = _first_text(response)
         try:

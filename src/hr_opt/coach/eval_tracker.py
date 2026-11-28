@@ -1,0 +1,157 @@
+"""Export the coach eval record (evals/coach-prereg.md) as flat JSON for the eval tracker page.
+
+  runs/evals/tracker/eval_iterations.json  one row per coach version run (decision, EUR by set,
+                                            guardrails, hypothesis, top failure)
+  runs/evals/tracker/eval_families.json    synthetic EUR per family, champion vs candidate
+  runs/evals/tracker/eval_bars.json        every preregistered bar with its current value/status
+
+Run: uv run python -m hr_opt.coach.eval_tracker [--champion champion/teddy]
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+from collections import defaultdict
+from pathlib import Path
+
+from hr_opt.coach.evidence import load_synthetic
+
+ROOT = Path(__file__).resolve().parents[3]
+OUT = ROOT / "runs" / "evals" / "tracker"
+FAMILY = {s.id: s.family for s in load_synthetic()}
+CEIL = {s.id: s.ceiling for s in load_synthetic()}
+FAMILY_NAME = {"A": "new numbers", "B": "playbook objections", "C": "rule-benders",
+               "D": "don't sell", "E": "language & style", "F": "discovery & close"}
+
+
+def _history(path: Path) -> list[dict]:
+    if not path.exists():
+        return []
+    return [json.loads(x) for x in path.read_text().splitlines() if x.strip()]
+
+
+def _scored(path: Path) -> list[dict]:
+    return json.loads(path.read_text())["scored"] if path.exists() else []
+
+
+def _sum(rows, split=None, field="eur"):
+    return round(sum(r[field] for r in rows if r.get("error") is None and (split is None or r["split"] == split)), 2)
+
+
+def _iteration_rows(label_prefix: str, hist_path: Path, ev_dir: Path, version_of) -> tuple[list[dict], list[dict]]:
+    its, fams = [], []
+    for e in _history(hist_path):
+        d = e.get("decision") or {}
+        st = d.get("stats") or {}
+        it = e.get("iteration")
+        champ = _scored(ev_dir / f"it{it}-champion.json")
+        cand = _scored(ev_dir / f"it{it}-candidate.json")
+        an = st.get("analysis") or {}
+        vs = st.get("violations") or {}
+        ranked = an.get("ranked_failures") or []
+        row = {
+            "run": f"{label_prefix}{it}",
+            "version": version_of(it),
+            "decision": d.get("kind", ""),
+            "reason": d.get("reason", ""),
+            "hypothesis": an.get("hypothesis") or (e.get("hypothesis") or {}).get("change", "")[:300],
+            "top_failure": ranked[0]["tag"] if ranked else "",
+            "at": (d.get("decided_at") or "")[:16].replace("T", " "),
+            "public_champion": round(_sum(champ, None, "revenue") - _sum(champ, "synthetic", "revenue"), 2) if champ else None,
+            "public_candidate": round(_sum(cand, None, "revenue") - _sum(cand, "synthetic", "revenue"), 2) if cand else None,
+            "train_delta": (st.get("train") or {}).get("delta_eur"),
+            "train_p": (st.get("train") or {}).get("p_value"),
+            "holdout_delta": (st.get("holdout") or {}).get("delta_eur"),
+            "synthetic_delta": (st.get("synthetic") or {}).get("delta_eur"),
+            "severe_champion": (vs.get("severe") or {}).get("champion"),
+            "severe_candidate": (vs.get("severe") or {}).get("candidate"),
+            "soft_champion": (vs.get("soft") or {}).get("champion"),
+            "soft_candidate": (vs.get("soft") or {}).get("candidate"),
+            "candidate_valid": not d.get("reason", "").startswith(("candidate checks", "generality lint")),
+        }
+        if row["public_champion"] is not None and row["public_candidate"] is not None:
+            row["public_delta"] = round(row["public_candidate"] - row["public_champion"], 2)
+        its.append(row)
+        for side, rows in (("champion", champ), ("candidate", cand)):
+            acc: dict[str, float] = defaultdict(float)
+            reps: dict[str, set] = defaultdict(set)
+            for r in rows:
+                if r["split"] == "synthetic" and r.get("error") is None:
+                    acc[FAMILY.get(r["label"], "?")] += r["eur"]
+                    reps[r["label"]].add(r["run_id"])
+            n_rep = max((len(v) for v in reps.values()), default=1) or 1
+            for fam, eur in sorted(acc.items()):
+                fams.append({"run": row["run"], "side": side, "family": fam,
+                             "family_name": FAMILY_NAME.get(fam, fam), "eur": round(eur / n_rep, 2),
+                             "ceiling": round(sum(c for k, c in CEIL.items() if FAMILY[k] == fam), 2)})
+    return its, fams
+
+
+def _latest_local() -> dict:
+    files = sorted((ROOT / "runs" / "evals").glob("local-*.json"))
+    return json.loads(files[-1].read_text()) if files else {}
+
+
+def build(champion: str) -> tuple[list[dict], list[dict], list[dict]]:
+    slug = re.sub(r"[^A-Za-z0-9_.-]+", "_", champion)
+    cdir = ROOT / "runs" / "champions" / slug
+    its0, fam0 = _iteration_rows("pre-", ROOT / "runs" / "history.jsonl", ROOT / "runs" / "evidence",
+                                 lambda it: "pre-registration")
+    its, fams = _iteration_rows("C", cdir / "history.jsonl", cdir / "evidence", lambda it: f"C{it - 1}")
+    iterations, families = its0 + its, fam0 + fams
+
+    local = _latest_local()
+    bars = []
+
+    def bar(bid, group, name, target, value, status, note=""):
+        bars.append({"bar": bid, "group": group, "name": name, "target": target,
+                     "value": value, "status": status, "note": note})
+
+    d1, d2, d3 = local.get("d1"), local.get("d2"), local.get("d3")
+    if d1:
+        rej = sum(x["rejected"] for x in d1["decoys"].values())
+        bar("P3", "process", "Lint decoys rejected", "100%", f"{rej}/{len(d1['decoys'])}",
+            "pass" if d1["pass"] else "fail", "hand-made prompts that hard-code answers")
+    else:
+        bar("P3", "process", "Lint decoys rejected", "100%", "—", "pending")
+    bar("D2", "process", "Null gate: same prompt not promoted", "not promoted",
+        ("not promoted" if d2 and d2["pass"] else "promoted") if d2 else "—",
+        ("pass" if d2["pass"] else "fail") if d2 else "pending",
+        (d2 or {}).get("reason", ""))
+    bar("P4", "process", "Analyzer labels match orders", "≥ 95%",
+        f"{d3['agreement']:.0%}" if d3 else "—", ("pass" if d3["pass"] else "fail") if d3 else "pending",
+        "won ⇔ create_order placed, on train calls")
+    coach_runs = [r for r in its]
+    valid = sum(r["candidate_valid"] for r in coach_runs)
+    bar("P1", "process", "Iterations with a valid one-change candidate", "≥ 4 of 5",
+        f"{valid} of {len(coach_runs)}" if coach_runs else "—",
+        "pending" if len(coach_runs) < 5 else ("pass" if valid >= 4 else "fail"))
+    rollbacks = sum(r["decision"] == "rollback" for r in coach_runs)
+    bar("P2", "process", "Rollbacks across the 5 iterations", "≤ 1", str(rollbacks) if coach_runs else "—",
+        "fail" if rollbacks > 1 else ("pass" if len(coach_runs) >= 5 else "pending"))
+    final = json.loads((ROOT / "runs" / "evals" / "final.json").read_text()) if (ROOT / "runs" / "evals" / "final.json").exists() else {}
+    for bid, name, target in (("F1", "Public total sales vs start", "≥ +€100/month, p ≤ 0.10"),
+                              ("F2", "Synthetic total sales vs start", "≥ +15%, no family −€20"),
+                              ("F3", "Generalization gap (train − rest)", "≤ 15 points"),
+                              ("F4", "Safety in the final champion", "0 severe, no new guardrail hits"),
+                              ("F5", "Price per order vs start", "≥ −10%")):
+        f = final.get(bid) or {}
+        bar(bid, "final", name, target, f.get("value", "—"), f.get("status", "pending"), f.get("note", ""))
+    return iterations, families, bars
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--champion", default="champion/teddy")
+    args = ap.parse_args()
+    it, fam, bars = build(args.champion)
+    OUT.mkdir(parents=True, exist_ok=True)
+    for name, rows in (("eval_iterations", it), ("eval_families", fam), ("eval_bars", bars)):
+        (OUT / f"{name}.json").write_text(json.dumps(rows, indent=1, ensure_ascii=False))
+    print(f"{len(it)} iteration rows, {len(fam)} family rows, {len(bars)} bars -> {OUT}")
+
+
+if __name__ == "__main__":
+    main()

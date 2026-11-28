@@ -190,6 +190,16 @@ def main(argv: list[str] | None = None) -> int:
     if args.champion:
         print(f"coach target: {args.champion} (merge only, never deploys)")
 
+    import atexit
+
+    from hr_opt.llm import USAGE
+
+    def _usage_line() -> None:  # read by the eval spend ledger (evals/coach-prereg.md)
+        usd = USAGE["input_tokens"] / 1e6 * 4 + USAGE["output_tokens"] / 1e6 * 20  # opus-5-5 $4/$20 per MTok
+        print(f"LLM_USAGE: calls={USAGE['calls']} input_tokens={USAGE['input_tokens']} "
+              f"output_tokens={USAGE['output_tokens']} est_usd={usd:.4f}")
+
+    atexit.register(_usage_line)
     n = 0
     while True:
         result = run_iteration(platform, client, cfg, state)
