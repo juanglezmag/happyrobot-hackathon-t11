@@ -160,3 +160,9 @@ entry does not count as a coach change.
 **Who:** Teddy (team decision), not the coach.
 **What:** development's prompt was restored to C1's, taken from branch `coach/champion-20261128-142620`, through a rollback branch and PR (merge commit `01a22275-e1fd`, auto-deployed). The quote-tool fix (empty discount = 0%) stays. C2 remains on `champion/teddy`.
 **Evidence on record:** in the same-time C2 test, C1 scored €390 and C2 €532 on the 20 public buyers. In C3's run, C2 re-measured at €498.50.
+
+## Iteration 5 (C4, on C1) · REJECT · 2026-11-28 15:15
+
+**Hypothesis (coach):** any plan-content question triggers a get_catalog lookup in the same turn, the answer comes from the record, and when a detail is truly missing the agent gives the closest verified fact and asks for the decision instead of steering to a callback.
+**Evidence** (champion copy, C1 as deployed, vs candidate at the same time, 20 public buyers × 2 calls): train −€42.00, holdout −€55.28, all 20 −€97.27 (1 better, 4 worse); orders 24 → 19 of 40; no policy violations on either side.
+**Decision:** rejected. Development keeps C1, which measured its best yet in this run: €588.92 on the 20 public buyers, 60% conversion (24 of 40 calls), €49.08 per order.

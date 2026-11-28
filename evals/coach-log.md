@@ -31,3 +31,4 @@ holdout and synthetic numbers.
 - **C4 (14:58)** runs with no new coach change, to save time before the freeze. It builds on the lessons from the C3 rejection. Runs alongside the synthetic check.
 - **Manual rollback (15:00, Teddy's call):** development is back to C1's prompt (from `coach/champion-20261128-142620`); `champion/teddy` keeps C2. Infra: the authoring session start is now retried (C4 crashed on an "Internal server error" there).
 - **C4 base (15:04):** new HappyRobot branch `champion/teddy-c1`, forked from development (C1). The coach state is copied from champion/teddy with C1 as champion; its evidence is C1's calls from 14:28. `champion/teddy` (C2) is left untouched because the synthetic check is running on it.
+- **C4 (15:15, on C1): REJECT.** −€97.27 on the 20 public buyers. C1, as deployed, measured €588.92 and 60% conversion in the same run, its best result. Development stays on C1 for the freeze.
