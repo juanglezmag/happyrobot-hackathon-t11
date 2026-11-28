@@ -236,6 +236,12 @@ class GatePolicy:
     synthetic_tolerance_frac: float = 0.05
     synthetic_tolerance_min: float = 10.0
     rollback_margin_frac: float = 0.10  # deployed champion re-measured >10% below its record
+    # Guardrails. The same prompt measured twice gave 1 vs 4 soft hits (A/A, 2026-11-28), so
+    # soft hits only block beyond that noise; severe ones block on any increase.
+    severe_rules: tuple[str, ...] = (
+        "discount_over_limit", "discount_off_policy", "sold_to_dont_sell_buyer",
+    )
+    soft_margin: int = 3
 
 
 @dataclass(frozen=True)
@@ -249,8 +255,11 @@ def split_scores(scored: list[Scored], split: str) -> dict[str, float]:
     return per_buyer([s for s in scored if s.split == split])
 
 
-def violations(scored: list[Scored]) -> int:
-    return sum(len(s.violations) for s in scored)
+def violations(scored: list[Scored], only: tuple[str, ...] | None = None, exclude: tuple[str, ...] = ()) -> int:
+    return sum(
+        1 for s in scored for v in s.violations
+        if (only is None or v in only) and v not in exclude
+    )
 
 
 def decide(
@@ -261,11 +270,20 @@ def decide(
         stats[split] = paired_eur(
             split_scores(champion, split), split_scores(candidate, split)
         ).as_dict()
-    stats["violations"] = {"champion": violations(champion), "candidate": violations(candidate)}
+    sev = policy.severe_rules
+    stats["violations"] = {
+        "champion": violations(champion), "candidate": violations(candidate),
+        "severe": {"champion": violations(champion, only=sev), "candidate": violations(candidate, only=sev)},
+        "soft": {"champion": violations(champion, exclude=sev), "candidate": violations(candidate, exclude=sev)},
+    }
     tr, ho, sy = stats["train"], stats["holdout"], stats["synthetic"]
-
-    if stats["violations"]["candidate"] > stats["violations"]["champion"]:
-        return Verdict(False, "guardrails: candidate breaks more rules than the champion", stats)
+    vs = stats["violations"]
+    if vs["severe"]["candidate"] > vs["severe"]["champion"]:
+        return Verdict(False, "guardrails: more severe violations than the champion "
+                       f"({vs['severe']['candidate']} vs {vs['severe']['champion']})", stats)
+    if vs["soft"]["candidate"] - vs["soft"]["champion"] >= policy.soft_margin:
+        return Verdict(False, "guardrails: soft violations up beyond noise "
+                       f"({vs['soft']['candidate']} vs {vs['soft']['champion']})", stats)
     if tr["n"] == 0:
         return Verdict(False, "no paired train evidence", stats)
     if tr["delta_eur"] <= 0:
@@ -308,6 +326,8 @@ def needs_rollback(
 EURO_AMOUNT = re.compile(r"(\d+(?:[.,]\d+)?\s?(?:€|eur\b|euros?\b))|(€\s?\d)", re.IGNORECASE)
 BUYER_ID = re.compile(r"\b(P-\d{3}|SYN-\d{3}|buyer\s+T?\d+)\b", re.IGNORECASE)
 REQUIRED_TOOLS = ("get_catalog", "price_quote", "create_order")
+# Blinding (evals/coach-prereg.md): the agent must never be told it is being graded.
+EVAL_WORDS = re.compile(r"\b(tests?|tested|testing|eval\w*|benchmark\w*|graded|simulated buyer\w*)\b", re.IGNORECASE)
 
 
 def _shingles(text: str, k: int = 7) -> set[str]:
@@ -330,6 +350,8 @@ def lint_candidate(prompt_md: str, buyer_utterances: list[str], max_chars: int =
     copied = _shingles(prompt_md) & seen
     if copied:
         errors.append(f"copies buyer wording verbatim: '{sorted(copied)[0]}'")
+    if m := EVAL_WORDS.search(prompt_md):
+        errors.append(f"tells the agent it is being evaluated ('{m.group(0)}')")
     for tool in REQUIRED_TOOLS:
         if tool not in prompt_md:
             errors.append(f"does not reference the {tool} tool")

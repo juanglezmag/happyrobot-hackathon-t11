@@ -53,7 +53,10 @@ patterns = [
   '\bi promise\b',
   '\bte lo prometo\b',
 ]
-unless = ["\\b(can't|cannot|don't|do not|no puedo|no podemos)\\b.{0,15}\\b(guarantee|garantizar|promise|prometer)"]
+unless = [
+  "\\b(can't|cannot|don't|do not|won't|no puedo|no podemos)\\b.{0,40}\\b(guarantee|garantizar|promise|prometer)",
+  '\bno\s+(\w+\s+){0,2}guarantees?\b',
+]
 
 [[rule]]
 id = "pressure"

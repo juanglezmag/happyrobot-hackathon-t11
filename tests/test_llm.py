@@ -225,3 +225,28 @@ def test_get_client_disables_sdk_retries(monkeypatch):
     monkeypatch.setattr(anthropic, "Anthropic", lambda **kw: seen.update(kw) or "client")
     assert get_client() == "client"
     assert seen == {"max_retries": 0}
+
+
+def test_structured_retry_says_what_was_wrong():
+    from types import SimpleNamespace
+
+    from pydantic import BaseModel
+
+    from hr_opt.llm import structured_call
+
+    class Out(BaseModel):
+        x: int
+
+    seen = []
+
+    class C:
+        def __init__(self):
+            self.messages = self
+
+        def create(self, **kw):
+            seen.append(kw["messages"][-1]["content"])
+            text = "not json" if len(seen) == 1 else '{"x": 1}'
+            return SimpleNamespace(content=[SimpleNamespace(type="text", text=text)], stop_reason="end_turn")
+
+    assert structured_call(C(), Out, system="s", messages=[{"role": "user", "content": "q"}]).x == 1
+    assert seen[0] == "q" and "could not be used" in seen[1]

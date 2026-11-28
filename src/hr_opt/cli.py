@@ -133,6 +133,9 @@ def main(argv: list[str] | None = None) -> int:
     an = sub.add_parser("analyze", help="read-only: analyze + diagnose the champion's train calls")
     an.add_argument("--mock", action="store_true")
     an.add_argument("--champion", help="analyze this HappyRobot branch instead of development")
+    ev = sub.add_parser("evals", help="evals of the coach itself (evals/coach-prereg.md)")
+    ev.add_argument("which", choices=["local"], help="local: decoys D1-D3, free or nearly free")
+    ev.add_argument("--analyzer", action="store_true", help="also run D3 (one Claude call)")
     ab = sub.add_parser("ab", help="A/B two HappyRobot branches on the same buyers")
     ab.add_argument("--a", required=True, help="branch name or id (e.g. champion/teddy)")
     ab.add_argument("--b", required=True, help="branch name or id (e.g. champion/juan)")
@@ -147,6 +150,22 @@ def main(argv: list[str] | None = None) -> int:
         platform = _platform(args.mock)
         print(report(run_ab(platform, args.a, args.b, args.repeats, args.synthetic)))
         return 0
+    if args.cmd == "evals":
+        from hr_opt.coach.coach_evals import lines, run_local
+
+        client = None
+        if args.analyzer:
+            from hr_opt.llm import get_client
+
+            client = get_client()
+        platform = None
+        from hr_opt.coach.coach_evals import BASELINE_CALLS
+
+        if not BASELINE_CALLS.exists():
+            platform = _platform(False)
+        r = run_local(platform, client, args.analyzer)
+        print("\n".join(lines(r)))
+        return 0 if all(r[k]["pass"] for k in ("d1", "d2", "d3") if k in r) else 1
     if args.cmd == "analyze":
         return _analyze(args.mock, args.champion)
 

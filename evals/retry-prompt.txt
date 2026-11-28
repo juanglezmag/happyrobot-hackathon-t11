@@ -1,0 +1,2 @@
+Your previous answer could not be used: <validation error>
+Return the same answer again as one JSON object that matches the schema exactly: every required field present, no extra fields, no text outside the JSON.

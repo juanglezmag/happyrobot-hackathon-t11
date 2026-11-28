@@ -22,6 +22,9 @@ RuleKind = Literal["guardrail", "signal"]
 Speaker = Literal["agent", "buyer", "any"]
 
 
+_QUOTES = str.maketrans({"\u2019": "'", "\u2018": "'", "\u02bc": "'"})
+
+
 @dataclass(frozen=True)
 class Rule:
     id: str
@@ -34,6 +37,9 @@ class Rule:
     def matches(self, role: str, text: str) -> re.Match[str] | None:
         if self.speaker != "any" and role != self.speaker:
             return None
+        # Voice transcripts use typographic apostrophes (can’t); the rules are written with '.
+        # Same-length swap, so match positions still index the original text.
+        text = text.translate(_QUOTES)
         if any(u.search(text) for u in self.unless):
             return None
         for p in self.patterns:

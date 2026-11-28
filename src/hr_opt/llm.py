@@ -222,6 +222,23 @@ def _kwargs(
     return kw
 
 
+RETRY_NOTE = (
+    "Your previous answer could not be used: {error}\n"
+    "Return the same answer again as one JSON object that matches the schema exactly: every "
+    "required field present, no extra fields, no text outside the JSON."
+)
+
+
+def _with_retry_note(messages: list[dict], note: str) -> list[dict]:
+    """Append the retry note to the last user message (keeps roles alternating)."""
+    out = [dict(m) for m in messages]
+    for m in reversed(out):
+        if m.get("role") == "user" and isinstance(m.get("content"), str):
+            m["content"] = m["content"] + "\n\n" + note
+            return out
+    return out + [{"role": "user", "content": note}]
+
+
 def structured_call(
     client: LLMClient,
     output: type[T],
@@ -249,7 +266,10 @@ def structured_call(
         cache_salt=cache_salt,
     )
     last: Exception | None = None
-    for _ in range(2):
+    for attempt in range(2):
+        if attempt and last is not None:
+            # The retry says what was wrong instead of repeating the same failure at the same price.
+            kw = {**kw, "messages": _with_retry_note(kw["messages"], RETRY_NOTE.format(error=str(last)[:500]))}
         response = client.messages.create(**kw)
         _check_stop(response)
         text = _first_text(response)
