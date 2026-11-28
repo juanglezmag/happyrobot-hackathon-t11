@@ -174,6 +174,9 @@ def buyers_rows(champion: str) -> list[dict]:
     if base:
         pub_ceiling = {b["buyer"]: b["ceiling_eur"] for b in json.loads(base[-1].read_text())["buyers"]}
     sources: list[tuple[str, int, Path]] = []
+    scorer = ROOT / "runs" / "evidence" / "baseline-0917.json"
+    if scorer.exists():  # the scorer's own run (what the leaderboard showed), public 20, 1 call each
+        sources.append(("Scorer 09:17", -1, scorer))
     start = ROOT / "runs" / "evals" / "measure-start.json"
     if start.exists():
         sources.append(("Start", 0, start))
@@ -184,12 +187,23 @@ def buyers_rows(champion: str) -> list[dict]:
             if f.exists():
                 sources.append((f"C{it - 1} {side}", it * 10 + order, f))
     rows: list[dict] = []
+    from hr_opt.coach.evidence import holdout_labels
+
+    held = holdout_labels(sorted(pub_ceiling), 8) if pub_ceiling else set()
     for version, order, f in sources:
         acc: dict[str, list[float]] = defaultdict(list)
+        rev: dict[str, list[float]] = defaultdict(list)
         split: dict[str, str] = {}
-        for r in _scored(f):
+        if f.name == "baseline-0917.json":  # stored as outcomes only
+            scored = [{"label": o["buyer"], "split": "holdout" if o["buyer"] in held else "train",
+                       "eur": o["revenue_eur"], "revenue": o["revenue_eur"], "error": o.get("error")}
+                      for o in json.loads(f.read_text())]
+        else:
+            scored = _scored(f)
+        for r in scored:
             if r.get("error") is None:
                 acc[r["label"]].append(r["eur"])
+                rev[r["label"]].append(r["revenue"])
                 split[r["label"]] = r["split"]
         for buyer, vals in acc.items():
             is_syn = split[buyer] == "synthetic"
@@ -197,6 +211,8 @@ def buyers_rows(champion: str) -> list[dict]:
                          "set": "synthetic" if is_syn else "public",
                          "group": FAMILY_NAME.get(FAMILY.get(buyer, ""), "") if is_syn else split[buyer],
                          "eur": round(mean(vals), 2),
+                         "calls": len(vals), "orders": sum(1 for x in rev[buyer] if x > 0),
+                         "revenue_sum": round(sum(rev[buyer]), 2),
                          "ceiling": CEIL.get(buyer) if is_syn else pub_ceiling.get(buyer)})
     return rows
 

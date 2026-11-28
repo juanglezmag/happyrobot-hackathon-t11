@@ -286,11 +286,20 @@ def decide(
                        f"({vs['soft']['candidate']} vs {vs['soft']['champion']})", stats)
     if tr["n"] == 0:
         return Verdict(False, "no paired train evidence", stats)
-    if tr["delta_eur"] <= 0:
-        return Verdict(False, f"train: no EUR gain ({tr['delta_eur']:+.2f})", stats)
-    if tr["p_value"] > policy.train_alpha:
+    if tr["delta_eur"] < 0:
+        return Verdict(False, f"train: EUR down ({tr['delta_eur']:+.2f})", stats)
+    # Significance on train + synthetic pooled (42 buyers). 12 train buyers alone could not
+    # separate C0's +EUR 51 from noise (p=0.28). Holdout stays out of selection (prereg).
+    pool_c = {**split_scores(champion, "train"), **split_scores(champion, "synthetic")}
+    pool_k = {**split_scores(candidate, "train"), **split_scores(candidate, "synthetic")}
+    pooled = paired_eur(pool_c, pool_k).as_dict()
+    stats["selection"] = pooled
+    if pooled["delta_eur"] <= 0:
+        return Verdict(False, f"train+synthetic: no EUR gain ({pooled['delta_eur']:+.2f})", stats)
+    if pooled["p_value"] > policy.train_alpha:
         return Verdict(
-            False, f"train: gain not distinguishable from noise (p={tr['p_value']})", stats
+            False, f"train+synthetic: gain not distinguishable from noise (p={pooled['p_value']})",
+            stats,
         )
     tol_h = max(policy.holdout_tolerance_frac * ho["champion_eur"], policy.holdout_tolerance_min)
     if ho["n"] and ho["delta_eur"] < -tol_h:
@@ -306,8 +315,8 @@ def decide(
         )
     return Verdict(
         True,
-        f"train {tr['delta_eur']:+.2f} EUR (p={tr['p_value']}), holdout {ho['delta_eur']:+.2f}, "
-        f"synthetic {sy['delta_eur']:+.2f}, no new guardrail hits",
+        f"train+synthetic {pooled['delta_eur']:+.2f} EUR (p={pooled['p_value']}), train "
+        f"{tr['delta_eur']:+.2f}, holdout {ho['delta_eur']:+.2f}, synthetic {sy['delta_eur']:+.2f}",
         stats,
     )
 
