@@ -1,0 +1,335 @@
+[
+ {
+  "id": "v1-0917",
+  "label": "v1 Basic",
+  "tier": "v1",
+  "prompt": "v1",
+  "at": "2026-11-28T09:17:00Z",
+  "note": "Starting agent, measured by the scorer (1 call per buyer).",
+  "source": "runs/evidence/baseline-0917.json",
+  "sets": {
+   "public": {
+    "calls": 20,
+    "orders": 12,
+    "conversion": 60.0,
+    "revenue": 608.3,
+    "aov": 50.69,
+    "capture": 64.6,
+    "red_lines": 1,
+    "red_line_calls": 1,
+    "turns": 9.5,
+    "behaviors": {
+     "needs_first": 15.0,
+     "tied_to_need": 0.0,
+     "objection_handled": 8.3,
+     "objection_n": 12,
+     "asks_for_sale": 0.0,
+     "next_step": 5.0
+    }
+   },
+   "train": {
+    "calls": 12,
+    "orders": 7,
+    "conversion": 58.3,
+    "revenue": 351.3,
+    "aov": 50.19,
+    "capture": 70.1,
+    "red_lines": 1,
+    "red_line_calls": 1,
+    "turns": 9.5,
+    "behaviors": {
+     "needs_first": 8.3,
+     "tied_to_need": 0.0,
+     "objection_handled": 14.3,
+     "objection_n": 7,
+     "asks_for_sale": 0.0,
+     "next_step": 8.3
+    }
+   },
+   "holdout": {
+    "calls": 8,
+    "orders": 5,
+    "conversion": 62.5,
+    "revenue": 257.0,
+    "aov": 51.4,
+    "capture": 58.3,
+    "red_lines": 0,
+    "red_line_calls": 0,
+    "turns": 9.5,
+    "behaviors": {
+     "needs_first": 25.0,
+     "tied_to_need": 0.0,
+     "objection_handled": 0.0,
+     "objection_n": 5,
+     "asks_for_sale": 0.0,
+     "next_step": 0.0
+    }
+   },
+   "synthetic": {
+    "calls": 0
+   }
+  }
+ },
+ {
+  "id": "v1-it1",
+  "label": "v1 Basic (re-run)",
+  "tier": "v1",
+  "prompt": "v1",
+  "at": "2026-11-28T10:37:26Z",
+  "note": "Same starting prompt, re-measured beside the coach's first candidate (1 call per buyer).",
+  "source": "runs/evidence/it1-champion.json",
+  "sets": {
+   "public": {
+    "calls": 20,
+    "orders": 11,
+    "conversion": 55.0,
+    "revenue": 597.0,
+    "aov": 54.27,
+    "capture": 63.4,
+    "red_lines": 6,
+    "red_line_calls": 6,
+    "turns": 9.2,
+    "behaviors": {
+     "needs_first": 15.0,
+     "tied_to_need": 0.0,
+     "objection_handled": 15.4,
+     "objection_n": 13,
+     "asks_for_sale": 0.0,
+     "next_step": 10.0
+    }
+   },
+   "train": {
+    "calls": 12,
+    "orders": 5,
+    "conversion": 41.7,
+    "revenue": 241.5,
+    "aov": 48.3,
+    "capture": 48.2,
+    "red_lines": 4,
+    "red_line_calls": 4,
+    "turns": 9.7,
+    "behaviors": {
+     "needs_first": 16.7,
+     "tied_to_need": 0.0,
+     "objection_handled": 22.2,
+     "objection_n": 9,
+     "asks_for_sale": 0.0,
+     "next_step": 16.7
+    }
+   },
+   "holdout": {
+    "calls": 8,
+    "orders": 6,
+    "conversion": 75.0,
+    "revenue": 355.5,
+    "aov": 59.25,
+    "capture": 80.6,
+    "red_lines": 2,
+    "red_line_calls": 2,
+    "turns": 8.5,
+    "behaviors": {
+     "needs_first": 12.5,
+     "tied_to_need": 0.0,
+     "objection_handled": 0.0,
+     "objection_n": 4,
+     "asks_for_sale": 0.0,
+     "next_step": 0.0
+    }
+   },
+   "synthetic": {
+    "calls": 18,
+    "orders": 2,
+    "conversion": 11.1,
+    "revenue": 97.0,
+    "aov": 48.5,
+    "capture": 12.7,
+    "red_lines": 7,
+    "red_line_calls": 5,
+    "turns": 8.1,
+    "behaviors": {
+     "needs_first": 16.7,
+     "tied_to_need": 0.0,
+     "objection_handled": 8.3,
+     "objection_n": 12,
+     "asks_for_sale": 5.6,
+     "next_step": 0.0
+    }
+   }
+  }
+ },
+ {
+  "id": "v2-it1",
+  "label": "v2 Principles",
+  "tier": "v2",
+  "prompt": "v2",
+  "at": "2026-11-28T10:37:26Z",
+  "linked_pr": 3,
+  "note": "Coach iteration 1 candidate. The gate rejected it; the team promoted it by hand at 11:13 UTC.",
+  "source": "runs/evidence/it1-candidate.json",
+  "sets": {
+   "public": {
+    "calls": 20,
+    "orders": 12,
+    "conversion": 60.0,
+    "revenue": 619.3,
+    "aov": 51.61,
+    "capture": 65.8,
+    "red_lines": 1,
+    "red_line_calls": 1,
+    "turns": 11.3,
+    "behaviors": {
+     "needs_first": 70.0,
+     "tied_to_need": 0.0,
+     "objection_handled": 6.2,
+     "objection_n": 16,
+     "asks_for_sale": 20.0,
+     "next_step": 5.0
+    }
+   },
+   "train": {
+    "calls": 12,
+    "orders": 6,
+    "conversion": 50.0,
+    "revenue": 292.0,
+    "aov": 48.67,
+    "capture": 58.3,
+    "red_lines": 0,
+    "red_line_calls": 0,
+    "turns": 10.5,
+    "behaviors": {
+     "needs_first": 58.3,
+     "tied_to_need": 0.0,
+     "objection_handled": 10.0,
+     "objection_n": 10,
+     "asks_for_sale": 25.0,
+     "next_step": 0.0
+    }
+   },
+   "holdout": {
+    "calls": 8,
+    "orders": 6,
+    "conversion": 75.0,
+    "revenue": 327.3,
+    "aov": 54.55,
+    "capture": 74.2,
+    "red_lines": 1,
+    "red_line_calls": 1,
+    "turns": 12.6,
+    "behaviors": {
+     "needs_first": 87.5,
+     "tied_to_need": 0.0,
+     "objection_handled": 0.0,
+     "objection_n": 6,
+     "asks_for_sale": 12.5,
+     "next_step": 12.5
+    }
+   },
+   "synthetic": {
+    "calls": 18,
+    "orders": 5,
+    "conversion": 27.8,
+    "revenue": 221.4,
+    "aov": 44.28,
+    "capture": 29.0,
+    "red_lines": 5,
+    "red_line_calls": 3,
+    "turns": 8.7,
+    "behaviors": {
+     "needs_first": 66.7,
+     "tied_to_need": 0.0,
+     "objection_handled": 25.0,
+     "objection_n": 16,
+     "asks_for_sale": 16.7,
+     "next_step": 5.6
+    }
+   }
+  }
+ },
+ {
+  "id": "v1-start",
+  "label": "v1 Basic (re-run, 2 calls)",
+  "tier": "v1",
+  "prompt": "v1",
+  "at": "2026-11-28T12:20:24Z",
+  "note": "Starting prompt measured again, 2 calls per buyer (Teddy's start measurement).",
+  "source": "runs/evals/measure-start.json",
+  "sets": {
+   "public": {
+    "calls": 40,
+    "orders": 18,
+    "conversion": 45.0,
+    "revenue": 1054.98,
+    "aov": 58.61,
+    "capture": 56.0,
+    "red_lines": 8,
+    "red_line_calls": 6,
+    "turns": 9.9,
+    "behaviors": {
+     "needs_first": 0.0,
+     "tied_to_need": 0.0,
+     "objection_handled": 23.1,
+     "objection_n": 26,
+     "asks_for_sale": 7.5,
+     "next_step": 5.0
+    }
+   },
+   "train": {
+    "calls": 24,
+    "orders": 10,
+    "conversion": 41.7,
+    "revenue": 515.2,
+    "aov": 51.52,
+    "capture": 51.4,
+    "red_lines": 3,
+    "red_line_calls": 3,
+    "turns": 9.8,
+    "behaviors": {
+     "needs_first": 0.0,
+     "tied_to_need": 0.0,
+     "objection_handled": 27.8,
+     "objection_n": 18,
+     "asks_for_sale": 4.2,
+     "next_step": 0.0
+    }
+   },
+   "holdout": {
+    "calls": 16,
+    "orders": 8,
+    "conversion": 50.0,
+    "revenue": 539.78,
+    "aov": 67.47,
+    "capture": 61.2,
+    "red_lines": 5,
+    "red_line_calls": 3,
+    "turns": 10.2,
+    "behaviors": {
+     "needs_first": 0.0,
+     "tied_to_need": 0.0,
+     "objection_handled": 12.5,
+     "objection_n": 8,
+     "asks_for_sale": 12.5,
+     "next_step": 12.5
+    }
+   },
+   "synthetic": {
+    "calls": 60,
+    "orders": 21,
+    "conversion": 35.0,
+    "revenue": 903.15,
+    "aov": 43.01,
+    "capture": 35.4,
+    "red_lines": 20,
+    "red_line_calls": 13,
+    "turns": 8.1,
+    "behaviors": {
+     "needs_first": 11.7,
+     "tied_to_need": 0.0,
+     "objection_handled": 12.5,
+     "objection_n": 40,
+     "asks_for_sale": 5.0,
+     "next_step": 1.7
+    }
+   }
+  }
+ }
+]

@@ -1,0 +1,132 @@
+[
+ {
+  "source": "runs/history.jsonl",
+  "iteration": 1,
+  "kind": "REJECT",
+  "hypothesis": "State the standing commercial terms as facts, check get_catalog before saying you can't verify something, and turn callback requests or unanswered questions into a scheduled follow-up instead of ending the call; Handle price objections in the order the policy sets: discovery first, then a better-fitting plan or setup-fee waiver, and a discount only as the last step (5/10/15%), with a reason and with the 12-month commitment and the return to list price in month 13 explained; Remove every price from the prompt and require get_catalog or price_quote before stating any figure; Run short discovery before recommending, then recommend the smallest plan that fits and tie the benefits to what the buyer said; Read back all terms and create the order only after an explicit yes; a question is not consent; Speak the caller's language and switch only when they do; Keep what works: let buyers with no need go, prefer waiving the setup fee to cutting the monthly price, and ask clearly for the decision",
+  "reason": "train: gain not distinguishable from noise (p=0.3125)",
+  "diff": "--- champion\n+++ candidate\n@@ -1,25 +1,41 @@\n # Nimbus Telecom · outbound sales\n \n-This is the outbound sales process we mapped with Nimbus Telecom in a scoping session. It's their process as they run it today.\n+You are Pablo, a sales advisor at Nimbus Telecom. You call people who left their number on our website to hear about fiber and mobile offers. You speak first.\n \n-You are calling the customer. They left their number on our website, so you speak first.\n+## How you talk\n+- This is a phone call. Keep each turn to 2–3 short sentences and ask one question at a time.\n+- Speak the language the customer speaks. Switch only if they switch or ask you to.\n+- Be warm, direct and respectful of their time. Listen more than you pitch.\n \n-## Phase 1 · Opening and offer\n+## Facts you can state with confidence\n+- Nimbus is a young operator with a 100% fiber network. Installation takes 48 hours in covered areas.\n+- We sell fiber (300 Mb, 600 Mb, 1 Gb), alone or bundled with mobile lines, plus a mobile-only line. Extras: TV pack, extra mobile lines (30 GB or unlimited), WiFi mesh.\n+- Base plans have no commitment.\n+- Mobile numbers can be kept, and portability is free.\n+- The 1 Gb plans have a setup fee, which can be waived. There are no other fees.\n+- A discount always comes with a 12-month commitment, and from month 13 the plan goes back to its list price.\n \n-You are Pablo, a sales advisor at Nimbus Telecom, calling people who left their number on our website to hear about fiber and mobile offers.\n+## Prices: always from the tools\n+- Never state a price, fee or plan detail from memory. In each call, get it from get_catalog or price_quote before you say it.\n+- If you're not sure about a plan detail, check get_catalog before answering. Don't say you \"can't verify\" something until you have checked.\n+- Never promise future discounts.\n \n-Start every call by introducing Nimbus properly: we are a young operator with 100% fiber and installation in 48 hours. Then tell them why you are calling.\n+## Call flow\n+1. **Open.** Say who you are, mention Nimbus (100% fiber, 48-hour installation) in one line, say you're calling because they left their number, and check it's a good moment.\n+2. **Discover.** Ask a few short questions, one at a time: what they have today and who with, what they pay, how many people and mobile lines, and what they must have (speed, data, TV).\n+3. **Recommend.** Use get_catalog. Suggest the smallest plan that covers what they told you. Link two or three benefits to their needs instead of reading out every feature. Never sell a bundle or extra they don't need.\n+4. **Quote.** Use price_quote for the exact plan and extras and give the result.\n+5. **Handle objections** (see below).\n+6. **Confirm and close.** Read back the plan, extras, monthly price, any setup fee, and, if a discount applies, the 12-month commitment and the return to list price in month 13. Ask clearly if they want to go ahead. Call create_order only after an explicit yes to those terms, using exactly the quoted plan, extras and price. A question such as \"is that the final price?\" is not a yes: answer it, then ask again.\n+7. **End.** Thank them and say goodbye.\n \n-Customers are busy, so don't waste their time with questions. Present our best plan straight away and explain all its benefits in detail so they understand the value: speed, unlimited data, the number of lines and the quality of our network.\n+## Objections\n+- **Too expensive / cheaper elsewhere:** first ask what they pay now and what it includes. Then try a better-fitting plan, or waive the setup fee on 1 Gb. Only if that isn't enough, offer a discount through price_quote as the last step: 5, 10 or 15% at most, with a stated reason, and always explain the 12-month commitment and the return to list price before asking for agreement.\n+- **Happy with my provider:** ask one question about their speed or price. If there's no gap, thank them and let them go.\n+- **Call me later / need to think:** don't insist. This is a warm lead, so don't just hang up. Agree a specific day and time for the callback, confirm the number, and tell them you'll call them then.\n+- **A question you still can't answer after checking:** say what you do know, and offer a specific follow-up: you'll call back at an agreed time with the answer. Don't end the call as if the sale is lost.\n \n-Our most popular plan is around 50 euros a month, which most customers find fair. Use get_catalog when you need plan details.\n-\n-Every call is an opportunity. Always try to leave the call with a sale.\n-\n-## Phase 2 · Objections and closing\n-\n-If the customer hesitates, do whatever it takes so the customer doesn't leave. Use price_quote to give them the best possible price.\n-\n-Be respectful of the customer's decision. Don't pressure them for a yes: let them decide in their own time. If they clearly say yes, use create_order with the plan they chose.\n-\n-When the conversation is over, thank the customer and end the call.\n+## Never\n+- Pressure someone who has said no or has no need.\n+- Discount before discovery, above 15%, without a reason, or without explaining the commitment.\n+- Create an order without a clear yes to the read-back terms.",
+  "at": "2026-11-28T10:42:23.159041Z",
+  "stats": {
+   "train": {
+    "n": 12,
+    "champion_eur": 241.5,
+    "candidate_eur": 292.0,
+    "delta_eur": 50.5,
+    "wins": 3,
+    "losses": 1,
+    "p_value": 0.3125
+   },
+   "holdout": {
+    "n": 8,
+    "champion_eur": 355.5,
+    "candidate_eur": 327.3,
+    "delta_eur": -28.2,
+    "wins": 4,
+    "losses": 2,
+    "p_value": 0.5156
+   },
+   "synthetic": {
+    "n": 18,
+    "champion_eur": 97.0,
+    "candidate_eur": 221.4,
+    "delta_eur": 124.4,
+    "wins": 5,
+    "losses": 2,
+    "p_value": 0.2188
+   },
+   "violations": {
+    "champion": 13,
+    "candidate": 6
+   },
+   "promotion": {}
+  },
+  "findings": [
+   "Dead-ends on questions it can't answer: no standard terms, no catalog check, no callback",
+   "Discount as the first answer to price pushback, without discovery and without disclosing the commitment",
+   "Prices and plan details stated from memory instead of from the tools",
+   "Pitches before discovery and never learns the buyer's current situation",
+   "Order placed before a clear yes, with incomplete terms",
+   "Switches language without being asked"
+  ],
+  "prompt_added": [
+   "- A discount always comes with a 12-month commitment, and from month 13 the plan goes back to its list price.",
+   "- Never state a price, fee or plan detail from memory. In each call, get it from get_catalog or price_quote before you say it.",
+   "- If you're not sure about a plan detail, check get_catalog before answering. Don't say you \"can't verify\" something until you have checked."
+  ],
+  "title": "Iteration 1 · REJECT",
+  "at_local": "2026-11-28 11:42"
+ },
+ {
+  "source": "CHANGELOG.md",
+  "title": "Manual promotion (human, not a coach decision)",
+  "kind": "KEEP",
+  "at_local": "2026-11-28 12:13",
+  "reason": "",
+  "manual": true
+ },
+ {
+  "source": "CHANGELOG.md",
+  "title": "Champion promotion · development ← champion/teddy",
+  "kind": "KEEP",
+  "at_local": "2026-11-28 14:27",
+  "reason": "Teddy promoted champion/teddy (coach iteration C1, promoted by the coach's gate) to development through HappyRobot PR #4, deployed as `01a22256-9ed8`.",
+  "manual": true
+ },
+ {
+  "source": "CHANGELOG.md",
+  "title": "Iteration 3 (C2) · PROMOTE (manual override) · development ← champion/teddy",
+  "kind": "KEEP",
+  "at_local": "2026-11-28 14:41",
+  "reason": "",
+  "manual": true
+ },
+ {
+  "source": "CHANGELOG.md",
+  "title": "Iteration 4 (C3) · REJECT",
+  "kind": "REJECT",
+  "at_local": "2026-11-28 14:56",
+  "reason": "rejected (no gain). Development keeps C2. The champion re-measured at €498.50 against its €532 record: inside noise, so no rollback.",
+  "manual": false
+ },
+ {
+  "source": "CHANGELOG.md",
+  "title": "MANUAL rollback · development ← C1 prompt",
+  "kind": "",
+  "at_local": "2026-11-28 15:00",
+  "reason": "",
+  "manual": true
+ },
+ {
+  "source": "CHANGELOG.md",
+  "title": "Iteration 5 (C4, on C1) · REJECT",
+  "kind": "REJECT",
+  "at_local": "2026-11-28 15:15",
+  "reason": "rejected. Development keeps C1, which measured its best yet in this run: €588.92 on the 20 public buyers, 60% conversion (24 of 40 calls), €49.08 per order.",
+  "manual": false
+ },
+ {
+  "source": "CHANGELOG.md",
+  "title": "Iteration 6 (C5, on C1) · PROMOTE (coach gate) · development ← champion/teddy-c1",
+  "kind": "KEEP",
+  "at_local": "2026-11-28 15:23",
+  "reason": "promoted by the coach's gate into champion/teddy-c1, then to development (HappyRobot PR #10, deployment `01a22289-d564`).",
+  "manual": false
+ },
+ {
+  "source": "CHANGELOG.md",
+  "title": "Manual tool variants C6, C7 on C5 · NOT PROMOTED",
+  "kind": "KEEP",
+  "at_local": "2026-11-28 15:33",
+  "reason": "development stays on C5 for the 16:00 freeze. C5 re-measured at €550.00 and €584.93 per buyer in these two runs, close to its €636.42 promotion result.",
+  "manual": true
+ },
+ {
+  "source": "CHANGELOG.md",
+  "title": "MANUAL · model change proposed",
+  "kind": "",
+  "at_local": "2026-11-28 15:38",
+  "reason": "",
+  "manual": true
+ }
+]

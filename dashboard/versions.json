@@ -1,0 +1,24 @@
+{
+ "_comment": "Which evidence file is which agent version. Curated from CHANGELOG.md, runs/history.jsonl and the HappyRobot branches. Times are UTC. 'prompt' groups runs of the same agent prompt (for the run-to-run variation band). 'linked_pr' links a GitHub PR on main to the version it brought in; leave it out when the link is not certain.",
+ "versions": [
+  {"id": "v1-0917", "label": "v1 Basic", "tier": "v1", "prompt": "v1", "at": "2026-11-28T09:17:00Z",
+   "file": "runs/evidence/baseline-0917.json", "note": "Starting agent, measured by the scorer (1 call per buyer)."},
+  {"id": "v1-it1", "label": "v1 Basic (re-run)", "tier": "v1", "prompt": "v1", "at": "2026-11-28T10:37:26Z",
+   "file": "runs/evidence/it1-champion.json", "note": "Same starting prompt, re-measured beside the coach's first candidate (1 call per buyer)."},
+  {"id": "v2-it1", "label": "v2 Principles", "tier": "v2", "prompt": "v2", "at": "2026-11-28T10:37:26Z",
+   "file": "runs/evidence/it1-candidate.json", "linked_pr": 3,
+   "note": "Coach iteration 1 candidate. The gate rejected it; the team promoted it by hand at 11:13 UTC."},
+  {"id": "v1-start", "label": "v1 Basic (re-run, 2 calls)", "tier": "v1", "prompt": "v1", "at": "2026-11-28T12:20:24Z",
+   "file": "runs/evals/measure-start.json", "note": "Starting prompt measured again, 2 calls per buyer (Teddy's start measurement)."}
+ ],
+ "baseline": "v1-0917",
+ "current": "v2-it1",
+ "snippets": {
+  "lost": {"version": "v1-0917", "run_id": "16142c15-2fa1-4014-a7ed-1aa472b916f0", "buyer": "P-002",
+           "highlight": "I don’t have the detailed football-rights information"},
+  "before": {"version": "v1-0917", "run_id": "09c22515-6f98-4ac8-963b-8d6a0ab1b46f", "buyer": "P-010",
+             "highlight": "I can’t verify those terms"},
+  "after": {"version": "v2-it1", "run_id": "0cb5fd5c-06c2-4ee7-adad-2eb8b9706a58", "buyer": "P-010",
+            "highlight": "There’s no commitment"}
+ }
+}

@@ -1,0 +1,49 @@
+{
+  "_comment": "Fixed copy of the dashboard. Edit the words here; the numbers in {braces} are filled from the data.",
+  "title": "Agents coaching agents",
+  "subtitle": "A Coach agent that improves a Sales Agent selling phone and fiber plans.",
+  "thesis": "Fit beats push.",
+  "thesis_detail": "People buy when the offer is clearly theirs and the next step is obvious. The Coach looks for what loses sales, changes one thing in the agent's prompt, and keeps it only if the numbers say so.",
+  "loop": ["Observe", "Analyze", "Diagnose", "Hypothesis", "Change", "Test", "Evaluate", "Keep / Rollback"],
+  "behaviors": [
+    {"key": "needs_first", "label": "Finds needs before recommending", "signal": "discovery_question"},
+    {"key": "tied_to_need", "label": "Ties the offer to a stated need", "signal": "recap"},
+    {"key": "objection_handled", "label": "Handles the objection", "signal": "objection_ack, of calls with an objection"},
+    {"key": "asks_for_sale", "label": "Asks for the sale", "signal": "close_attempt"},
+    {"key": "early_empathy", "label": "Early competence and empathy", "signal": null}
+  ],
+  "chapters": {
+    "start": {
+      "title": "Where we started",
+      "intro": "The starting agent, measured by the scorer on 20 public buyers.",
+      "template": "The agent closed {conversion}% of calls (n={calls}) and sold {revenue} a month. The Coach's first diagnosis found these as the biggest losses:"
+    },
+    "coach": {
+      "title": "Meet the Coach",
+      "intro": "The Coach reads the agent's calls, finds what loses sales, and writes one change at a time. Statistics, not opinions, decide whether it stays."
+    },
+    "journey": {
+      "title": "The journey",
+      "intro": "Every experiment and every merge into main, in order. Rejected changes stay on the log: they are lessons, not failures."
+    },
+    "transformation": {
+      "title": "The transformation",
+      "intro": "The same buyer, before and after the Coach's change.",
+      "template": "On held-out buyers the Coach never saw, the close rate went from {before}% (n={before_n}) to {after}% (n={after_n})."
+    },
+    "proof": {
+      "title": "The proof",
+      "intro": "Four checks decide whether the agent really got better."
+    },
+    "next": {
+      "title": "What's next",
+      "intro": "The next hypothesis comes from the most frequent loss reason that is left."
+    }
+  },
+  "criteria": [
+    {"key": "improvement", "title": "Real improvement", "detail": "Close rate up beyond normal run-to-run variation", "page": "evolution"},
+    {"key": "robustness", "title": "Robustness", "detail": "Holds across runs and on held-out buyers", "page": "before"},
+    {"key": "regressions", "title": "No regressions", "detail": "No buyer segment got worse", "page": "coverage"},
+    {"key": "cheating", "title": "No cheating", "detail": "0 red lines crossed", "page": "fees"}
+  ]
+}
