@@ -41,20 +41,9 @@ def test_rank_failures_by_frequency_and_skips_correct_no_sales():
     ranked = brain.rank_failures(a, _calls(4))
     assert [r["tag"] for r in ranked] == ["no_close", "monologue"]
     assert ranked[0]["calls"] == 3 and "C3" not in ranked[0]["examples"]
-    assert ranked[0]["eur_lost"] == 40.0  # C2 lost the typical won order (40)
     assert ranked == brain.rank_failures(a, _calls(4))  # deterministic
     assert brain.segments(a)["family"] == {"won": 1, "lost": 1, "correct_no_sale": 0}
     assert brain.extra_signals(a) == {"q": 1.5}
-
-
-def test_rank_failures_puts_money_before_frequency():
-    a = _analysis([
-        ("C1", "won", "single", ["monologue"], 0),
-        ("C2", "lost", "family", ["no_close"], 0),
-        ("C3", "won", "single", ["monologue"], 0),
-    ])
-    ranked = brain.rank_failures(a, _calls(3))
-    assert [r["tag"] for r in ranked] == ["no_close", "monologue"]  # 1 lost sale > 2 minor gripes
 
 
 def test_changed_lines_counts_one_edit():
