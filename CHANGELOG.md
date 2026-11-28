@@ -148,3 +148,9 @@ entry does not count as a coach change.
 **Evidence** (champion copy vs candidate at the same time, 20 public buyers × 2 calls): total €390.00 → €532.00 (+€142.00, 6 better, 2 worse, p = 0.06), holdout +€118.50 (4 better, 0 worse), conversion 38% → 50%, avg sale €52.00 → €53.20, severe violations 0 → 0.
 **Coach gate:** rejected, testing significance on the 12 train buyers alone (+€23.50, p = 0.38) because the synthetic bench was off. **Promoted manually by Teddy** on the 20-buyer same-time result; HappyRobot PRs #5 (candidate → champion/teddy) and #6 (→ development), deployed as `01a22263-60b2`.
 **Also seen:** the champion copy (C1 as deployed) measured €390 against its €548.60 record. That is within noise at 2 calls per buyer (±€174), but it triggered the coach's rollback check, whose rollback was a no-op.
+
+## Iteration 4 (C3) · REJECT · 2026-11-28 14:56
+
+**Hypothesis (coach):** treat an unconfirmable detail, even one the buyer calls a must-have, as a risk to manage rather than a reason to end the call: settle all-in doubts with the no-other-fees fact, offer a risk-free start (no-commitment base plan, the order without the uncertain item, or the 1 Gb setup waiver), and book a specific callback if the buyer still won't decide.
+**Evidence** (champion copy vs candidate at the same time, 20 public buyers × 2 calls): train −€6.50, holdout −€15.22, all 20 −€21.73 (3 better, 4 worse, p = 0.63); orders 20 → 19 of 40; severe violations 0 → 0.
+**Decision:** rejected (no gain). Development keeps C2. The champion re-measured at €498.50 against its €532 record: inside noise, so no rollback.

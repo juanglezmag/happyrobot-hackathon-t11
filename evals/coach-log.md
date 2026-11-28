@@ -27,3 +27,4 @@ holdout and synthetic numbers.
   - **Public-only selection** (`evidence.decide`): with the synthetic bench off, significance pools train + holdout (all 20 public buyers). With synthetic on, holdout stays out of selection as preregistered. Check: C2 under this gate promotes by itself (+€142, p = 0.06); C1's decision is unchanged.
   - **Rollback only beyond noise** (`needs_rollback`): the drop must exceed both 10% and 2 SE of noise (€8.7 per buyer, €174 on 20). C2's champion copy (−€158.60) was inside noise. A rollback that would write the same prompt is skipped instead of crashing on "no changes to commit".
   - Local: D1 6/6, D2 not promoted, tests green.
+- **C3 (14:56): REJECT.** −€21.73 on the 20 public buyers (3 better, 4 worse, p = 0.63). C3 was a stronger version of C2's idea and brought nothing more. The C2 champion re-measured at €498.50 against its €532 record, inside noise, so no rollback. Development stays on C2.
