@@ -137,6 +137,35 @@ def per_buyer(scored: list[Scored]) -> dict[str, float]:
     return {k: mean(v) for k, v in acc.items()}
 
 
+# ---------------------------------------------------------------------- core metrics
+def core_metrics(scored: list[Scored]) -> dict[str, dict[str, float]]:
+    """The four deterministic metrics agreed with the team, per buyer set and overall.
+
+    orders          calls that ended in an order
+    total_sales     monthly EUR sold (revenue, before any don't-sell penalty)
+    price_per_order total_sales / orders
+    avg_orders      orders / calls (share of calls that buy)
+    Errored calls are left out. With repeats, every call counts once.
+    """
+    out: dict[str, dict[str, float]] = {}
+    groups = {"all": [s for s in scored if s.error is None]}
+    for split in ("train", "holdout", "synthetic"):
+        groups[split] = [s for s in groups["all"] if s.split == split]
+    for name, rows in groups.items():
+        if not rows:
+            continue
+        orders = sum(1 for s in rows if s.revenue > 0)
+        total = sum(s.revenue for s in rows)
+        out[name] = {
+            "calls": len(rows),
+            "orders": orders,
+            "total_sales": round(total, 2),
+            "price_per_order": round(total / orders, 2) if orders else 0.0,
+            "avg_orders": round(orders / len(rows), 3),
+        }
+    return out
+
+
 # ---------------------------------------------------------------------- statistics
 @dataclass(frozen=True)
 class PairedEUR:

@@ -226,6 +226,8 @@ class _RecordingHR:
                 return {}
             if name == "get_deployment_targets":
                 return {"targets": [{"id": "t-dev", "environment": "development"}]}
+            if name == "get_workflows":
+                return {"workflow": {"branches": [{"id": "dev", "head_commit_id": "m1"}]}}
             return {}
 
         return call
@@ -235,7 +237,7 @@ def test_rollback_restores_the_prompt_on_development_branch():
     from hr_opt.happyrobot.platform import HappyRobotPlatform, Ids
 
     hr = _RecordingHR({"dev": "regressed prompt", "old": "good prompt"})
-    plat = HappyRobotPlatform(ids=Ids(dev_branch="dev"), hr=hr)
+    plat = HappyRobotPlatform(ids=Ids(dev_branch="dev"), hr=hr, sleep=lambda s: None)
     out = plat.rollback("old")
     names = [c[0] for c in hr.calls]
     # Forked from development, wrote the old prompt, merged into development, then deployed.

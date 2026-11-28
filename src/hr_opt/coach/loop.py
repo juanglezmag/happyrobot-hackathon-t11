@@ -1,14 +1,15 @@
 """One coach iteration, end to end, with no human in the loop.
 
-1. Evidence for diagnosis: the champion's latest TRAIN calls (stored, or measured now).
-2. Diagnose (Claude) -> findings with cited calls.          [brain sees train only]
-3. Propose (Claude) -> a principle-based prompt.             [generality lint, one repair]
-4. Fork two coach branches off development: a fresh champion copy and the candidate.
-5. Run the full bench on both at the same time (train + holdout + synthetic).
-6. `evidence.decide` -> PROMOTE (PR, merge, deploy development) or REJECT.
-7. Rollback check: if the deployed champion, re-measured, fell clearly below the record it
-   was promoted on, redeploy the previous champion branch.
-8. Append the decision, with run ids, to CHANGELOG.md and runs/history.jsonl.
+  1. OBSERVE      the champion's latest TRAIN calls (stored, or measured now).
+  2. ANALYZE      Claude classifies each call: outcome, client segment, what went well/wrong.
+  3. DIAGNOSE     code ranks failures by frequency; Claude traces the top ones to the prompt.
+  4. HYPOTHESIZE  Claude writes ONE change (size-checked) + generality lint, one repair.
+  5. TEST         fork a champion copy and the candidate off development, run the full bench on
+                  both at the same time, `repeats` calls per buyer (train + holdout + synthetic).
+  6. EVALUATE     core metrics (orders, price per order, avg orders, total sales) + the gate.
+  7. DECIDE       PROMOTE (PR, approve, merge, deploy development) or REJECT; ROLLBACK when the
+                  deployed champion, re-measured, fell clearly below its promotion record.
+  8. LOG          CHANGELOG.md and runs/history.jsonl, with run ids.
 """
 
 from __future__ import annotations
@@ -28,6 +29,7 @@ from hr_opt.coach.evidence import (
     GatePolicy,
     Scored,
     build_bench,
+    core_metrics,
     decide,
     lint_candidate,
     load_synthetic,
@@ -46,7 +48,7 @@ EVIDENCE_DIR = ROOT / "runs" / "evidence"
 
 @dataclass
 class CoachConfig:
-    repeats: int = 1
+    repeats: int = 2  # run every buyer more than once so one lucky call is not a signal
     n_holdout: int = 8
     dry_run: bool = False  # evaluate and log, never promote
     freeze_hhmm: str = os.environ.get("HR_OPT_FREEZE", "15:45")
@@ -146,76 +148,88 @@ def run_iteration(
         split = {s.label: s.split for s in scored0}
         train = [o for o in outs0 if split.get(o.buyer) == "train"]
 
-    # 2-3. Diagnose and propose -----------------------------------------------------------------
-    log(f"[it{it}] diagnosing {len(train)} train calls")
+    # 2. Analyze, 3. diagnose, 4. hypothesize ----------------------------------------------------
+    salt = f"it{it}-{stamp}"
+    log(f"[it{it}] analyzing {len(train)} train calls")
+    analysis = brain.analyze(client, train, salt=salt)
+    ranked = brain.rank_failures(analysis, train)
     diagnosis, call_ids = brain.diagnose(
-        client, champion_prompt, train, state.lessons, salt=f"it{it}-{stamp}"
+        client, champion_prompt, train, ranked, analysis, state.lessons, salt=salt
     )
-    candidate = brain.propose(
-        client, champion_prompt, diagnosis, state.lessons, salt=f"it{it}-{stamp}"
-    )
+    candidate = brain.hypothesize(client, champion_prompt, diagnosis, state.lessons, salt=salt)
     utterances = [
         t["text"] for o in train for t in o.transcript if t["role"] == "buyer" and t.get("text")
     ]
-    errors = lint_candidate(candidate.prompt_md, utterances)
+
+    def problems(c: brain.Candidate) -> list[str]:
+        errs = lint_candidate(c.prompt_md, utterances)
+        n = brain.changed_lines(champion_prompt, c.prompt_md)
+        if n > brain.max_changed_lines():
+            errs.append(
+                f"changes {n} lines (max {brain.max_changed_lines()}): one change per iteration"
+            )
+        if n == 0:
+            errs.append("changes nothing")
+        return errs
+
+    errors = problems(candidate)
     if errors:
-        log(f"[it{it}] lint: {errors}; asking for one repair")
-        candidate = brain.propose(
-            client,
-            champion_prompt,
-            diagnosis,
-            state.lessons,
-            salt=f"it{it}-{stamp}",
-            lint_errors=errors,
-            previous=candidate.prompt_md,
+        log(f"[it{it}] candidate checks: {errors}; asking for one repair")
+        candidate = brain.hypothesize(
+            client, champion_prompt, diagnosis, state.lessons, salt=salt,
+            lint_errors=errors, previous=candidate.prompt_md,
         )
-        errors = lint_candidate(candidate.prompt_md, utterances)
+        errors = problems(candidate)
+    analysis_stats = {
+        "ranked_failures": ranked[:10],
+        "segments": brain.segments(analysis),
+        "extra_signals": brain.extra_signals(analysis),
+        "hypothesis": candidate.hypothesis,
+        "target_failure": candidate.target_failure,
+    }
     hyp = Hypothesis(
         id=f"it{it}-{stamp}",
         diagnosis=diagnosis.summary,
-        change="; ".join(c.principle for c in candidate.changes),
+        change=f"{candidate.hypothesis} | " + "; ".join(c.principle for c in candidate.changes),
         expected_effect=candidate.expected_effect,
         evidence_trace_keys=[
             (call_ids.get(e, e), 0) for f in diagnosis.findings for e in f.evidence
         ],
     )
-    if errors:
-        reason = "generality lint: " + "; ".join(errors)
+    rollback_due = bool(
+        state.champion_record and state.champion_prompt == champion_prompt and state.previous_branch
+    )
+    if errors and not rollback_due:
+        state.lessons.append(f"REJECTED it{it} before testing: {'; '.join(errors)[:300]}")
         return _record(
-            state,
-            cfg,
-            it,
-            hyp,
-            diagnosis,
-            candidate,
-            champion_prompt,
-            None,
-            None,
-            DecisionKind.REJECT,
-            reason,
-            {},
-            {},
-            log,
+            state, cfg, it, hyp, diagnosis, candidate, champion_prompt, None, None,
+            DecisionKind.REJECT, "candidate checks: " + "; ".join(errors),
+            {"analysis": analysis_stats}, {}, log,
         )
 
-    # 4-5. Fork, apply, evaluate both at the same time -------------------------------------------
+    # 5. Test: fork, apply, evaluate both at the same time ----------------------------------------
+    # The champion copy is measured even when the candidate failed its checks: the rollback
+    # check on the deployed champion must not depend on this iteration's idea being any good.
     champ_bid = platform.fork(dev, f"coach/champion-{stamp}")
-    cand_bid = platform.fork(dev, f"coach/candidate-{stamp}")
-    for b in (champ_bid, cand_bid):
-        ensure_synthetic(platform, b)
-    platform.set_prompt(cand_bid, candidate.prompt_md, f"coach it{it}: " + hyp.change[:200])
-    platform.commit(cand_bid, f"coach it{it}: {hyp.change}"[:512])
+    ensure_synthetic(platform, champ_bid)
+    cand_bid = None
+    if not errors:
+        cand_bid = platform.fork(dev, f"coach/candidate-{stamp}")
+        ensure_synthetic(platform, cand_bid)
+        platform.set_prompt(cand_bid, candidate.prompt_md, f"coach it{it}: " + hyp.change[:200])
+        platform.commit(cand_bid, f"coach it{it}: {hyp.change}"[:512])
     log(f"[it{it}] evaluating champion {champ_bid} and candidate {cand_bid}")
     with ThreadPoolExecutor(max_workers=2) as pool:
         fc = pool.submit(evaluate, platform, champ_bid, cfg)
-        fk = pool.submit(evaluate, platform, cand_bid, cfg)
+        fk = pool.submit(evaluate, platform, cand_bid, cfg) if cand_bid else None
         _, champ_out, champ_scored = fc.result()
-        _, cand_out, cand_scored = fk.result()
+        cand_out, cand_scored = (fk.result()[1:] if fk else ([], []))
     _dump(f"it{it}-champion", champ_out, champ_scored)
-    _dump(f"it{it}-candidate", cand_out, cand_scored)
+    if cand_bid:
+        _dump(f"it{it}-candidate", cand_out, cand_scored)
 
-    # 7. Rollback check on the deployed champion ------------------------------------------------
-    if state.champion_record and state.champion_prompt == champion_prompt and state.previous_branch:
+    # Rollback check on the deployed champion --------------------------------------------------
+    if rollback_due:
         bad, rb_stats = needs_rollback(state.champion_record, per_buyer(champ_scored), cfg.gate)
         if bad and not cfg.dry_run:
             platform.rollback(state.previous_branch)
@@ -244,8 +258,22 @@ def run_iteration(
             state.save()
             return {"decision": "rollback", "stats": rb_stats}
 
-    # 6. Decide ------------------------------------------------------------------------------------
+    if errors:  # measured the champion for the rollback check only; the candidate never ran
+        state.lessons.append(f"REJECTED it{it} before testing: {'; '.join(errors)[:300]}")
+        return _record(
+            state, cfg, it, hyp, diagnosis, candidate, champion_prompt, champ_bid, None,
+            DecisionKind.REJECT, "candidate checks: " + "; ".join(errors),
+            {"analysis": analysis_stats, "metrics": {"champion": core_metrics(champ_scored)}},
+            {"champion": champ_scored}, log,
+        )
+
+    # 6. Evaluate, 7. decide --------------------------------------------------------------------
     verdict = decide(champ_scored, cand_scored, cfg.gate)
+    verdict.stats["metrics"] = {
+        "champion": core_metrics(champ_scored),
+        "candidate": core_metrics(cand_scored),
+    }
+    verdict.stats["analysis"] = analysis_stats
     kind = DecisionKind.PROMOTE if verdict.promote else DecisionKind.REJECT
     reason = verdict.reason
     if verdict.promote and (cfg.dry_run or frozen(cfg)):

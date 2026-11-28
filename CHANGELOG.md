@@ -122,3 +122,13 @@ champion:P-001=ee631fd4-2b45-4446-a0b6-20a15db233c9 champion:P-002=5e4c1192-9ad1
 ```
 
 </details>
+
+## Manual promotion (human, not a coach decision) · 2026-11-28 12:13
+
+**What:** the team promoted the iteration 1 candidate (`coach/candidate-20261128-113726`) to
+development-branch through HappyRobot PR #1, approved and merged by hand. Development auto-deployed it.
+**Why:** to measure the principle-based prompt on the public scorer. The coach's gate had
+**rejected** it (train +50.50 EUR with p = 0.31, holdout −28.20, synthetic +124.40), so this
+entry does not count as a coach change.
+**Effect on the coach:** the deployed prompt no longer matches `champion_prompt` in
+`runs/coach_state.json`, so the next iteration re-measures it from scratch before diagnosing.

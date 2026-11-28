@@ -1,0 +1,32 @@
+[
+ {
+  "run": "baseline",
+  "label": "Baseline",
+  "order": 0,
+  "iteration": 0,
+  "side": "scorer",
+  "decision": "starting agent",
+  "reason": "scorer branch zz-scorer-public-20261128-091730, runs 09:17 UTC; EUR per buyer matched from create_order calls/Twin orders; ceiling = best order the persona accepts",
+  "at": "2026-11-28 09:17"
+ },
+ {
+  "run": "it1-candidate",
+  "label": "Iteration 1 · candidate",
+  "order": 12,
+  "iteration": 1,
+  "side": "candidate",
+  "decision": "reject",
+  "reason": "train: gain not distinguishable from noise (p=0.3125)",
+  "at": "2026-11-28 10:42"
+ },
+ {
+  "run": "it1-champion",
+  "label": "Iteration 1 · champion",
+  "order": 11,
+  "iteration": 1,
+  "side": "champion",
+  "decision": "re-measured champion",
+  "reason": "fresh copy of development, same run as the candidate",
+  "at": "2026-11-28 10:42"
+ }
+]

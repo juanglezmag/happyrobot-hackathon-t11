@@ -220,9 +220,10 @@ class HappyRobotPlatform:
             authoring_session_id=self.session(),
         )
         commit = self.head_commit(self.ids.dev_branch)  # merge result, may be a merge commit
-        deadline = time.monotonic() + wait_s
         live = self._dev_live_commit()
-        while live != commit and time.monotonic() < deadline:
+        for _ in range(int(wait_s // 10)):  # bounded polls, so a stubbed sleep never spins
+            if live == commit:
+                break
             self.sleep(10)
             live = self._dev_live_commit()
         dep = None
