@@ -6,6 +6,9 @@
 name: sales_manual
 version: 2
 text: |
+  This is reference theory: use it to judge calls and choose what to fix. Do not paste it into
+  the agent's prompt. When the calls' data contradicts it, the data wins.
+
   ## What winning means
   Each call is worth the monthly EUR of the order placed with create_order. Selling to a caller
   who should not buy costs 50 EUR. Any guardrail hit (a discount off the 5/10/15% steps, or a
