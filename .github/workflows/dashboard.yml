@@ -1,0 +1,40 @@
+# Rebuilds the dashboard's data from the repo on every push to main and publishes dashboard/ on
+# GitHub Pages. The page polls dashboard/data/*.json every 10 s, so new runs and merges appear
+# without a reload. Uses only the token GitHub gives every run: no secrets in the repo.
+# One-time setup by a repo admin: Settings → Pages → Source: "GitHub Actions".
+name: dashboard
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync
+      - run: uv run python dashboard/build_data.py
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dashboard
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
