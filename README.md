@@ -13,7 +13,7 @@ uv run python -m hr_opt.mcp_bridge.login     # once, if you have no token or API
 uv run hr-opt analyze                        # read-only: what is the agent getting wrong?
 uv run hr-opt coach --until 15:45            # iterate until the freeze
 uv run hr-opt coach --dry-run                # one iteration, never promotes
-uv run hr-opt coach --champion champion/lucia# coach your own champion branch; never touches development
+uv run hr-opt coach --champion champion/lucia   # coach your own champion branch; never touches development
 uv run hr-opt coach --mock --iterations 2    # the whole loop offline (fake platform + fake brain)
 uv run hr-opt ab --a champion/teddy --b champion/juan   # A/B two champions, same buyers
 uv run python -m hr_opt.coach.tracker        # export runs/tracker/*.json for the run tracker
