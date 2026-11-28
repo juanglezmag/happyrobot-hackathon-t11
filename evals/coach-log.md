@@ -33,3 +33,6 @@ holdout and synthetic numbers.
 - **C4 base (15:04):** new HappyRobot branch `champion/teddy-c1`, forked from development (C1). The coach state is copied from champion/teddy with C1 as champion; its evidence is C1's calls from 14:28. `champion/teddy` (C2) is left untouched because the synthetic check is running on it.
 - **C4 (15:15, on C1): REJECT.** −€97.27 on the 20 public buyers. C1, as deployed, measured €588.92 and 60% conversion in the same run, its best result. Development stays on C1 for the freeze.
 - **C5 (15:16, on C1)**: no coach change; the coach carries the lessons of C2–C4 (the callback/stall idea was tried three times). Last iteration before the freeze.
+- **C6 and C7 (15:23), manual tool variants on C1 (Teddy's call), A/B against champion/teddy-c1 on the 20 public buyers:**
+  - **C6** (`tools/c6-quote-guard`): `price_quote` caps the discount at the policy maximum and rounds down to the 5/10 steps.
+  - **C7** (`tools/c7-tool-descriptions`): `price_quote`'s description and parameter guidance rewritten. Same names and parameters.
