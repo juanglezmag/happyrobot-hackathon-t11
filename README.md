@@ -14,6 +14,7 @@ uv run hr-opt analyze                        # read-only: what is the agent gett
 uv run hr-opt coach --until 15:45            # iterate until the freeze
 uv run hr-opt coach --dry-run                # one iteration, never promotes
 uv run hr-opt coach --mock --iterations 2    # the whole loop offline (fake platform + fake brain)
+uv run hr-opt coach --champion champion/teddy          # improve your champion branch, never deploys
 uv run hr-opt ab --a champion/teddy --b champion/juan   # A/B two champions, same buyers
 uv run python -m hr_opt.coach.tracker        # export runs/tracker/*.json for the run tracker
 uv run pytest
@@ -63,7 +64,9 @@ repo: see `CLAUDE.md`.
 ## Team workflow
 
 One branch per person off `main`, each building their own full loop. Publish your champion on
-HappyRobot as `champion/<you>`, then compare champions with `hr-opt ab`. The best approach is
+HappyRobot as `champion/<you>` (fork development) and point your coach at it with
+`--champion champion/<you>`: it forks from and merges into that branch, never deploys, and
+keeps its own state and logs in `runs/champions/<you>/`. Compare champions with `hr-opt ab`. The best approach is
 merged into `main` and deployed to development, and the next round starts from the new `main`.
 
 ## Layout

@@ -23,8 +23,12 @@ from hr_opt.happyrobot.outcome import CallOutcome, parse_outcome
 
 @dataclass(frozen=True)
 class Ids:
+    """`dev_branch` is the branch the coach improves: development-branch by default, or a
+    personal champion branch (`hr-opt coach --champion champion/<you>`) with `deploys=False`."""
+
     workflow: str = "01a21eb2-2f68-7a2f-a924-f5b35286c898"
     dev_branch: str = "01a21eb2-2f6f-7502-8c10-6bf717136da6"
+    deploys: bool = True  # False for a champion branch: merge only, never approve or deploy
     web_call_node: str = "01a21eb2-2f8c-75f1-8417-3ea68594dc76"
     agent_node: str = "01a21eb2-2f8c-75f1-8417-3ea307f9b7a1"
     prompt_node: str = "01a21eb2-2f8c-75f1-8417-3e9ff0310e82"
@@ -208,6 +212,9 @@ class HappyRobotPlatform:
             authoring_session_id=self.session(),
         )
         pr_id = _find_key(pr, "id", within="pull_request") or _find_key(pr, "pull_request_id")
+        if not self.ids.deploys:
+            return {"pull_request_id": pr_id, "merged": self._merge_champion(pr_id),
+                    "auto_deployed": False, "deployment": None}
         self.hr.review_pull_request(
             use_case_id=self.ids.workflow,
             pull_request_id=pr_id,
@@ -234,6 +241,26 @@ class HappyRobotPlatform:
                 authoring_session_id=self.session(),
             )
         return {"pull_request_id": pr_id, "merged": merged, "auto_deployed": dep is None, "deployment": dep}
+
+    def _merge_champion(self, pr_id: str) -> Any:
+        """Merge into a personal champion branch. It is not an environment branch, so no
+        approval rule is expected; if the platform still asks for one, self-approve once."""
+        from hr_opt.mcp_bridge.client import MCPToolError
+
+        merge = lambda: self.hr.merge_pull_request(  # noqa: E731
+            use_case_id=self.ids.workflow, pull_request_id=pr_id,
+            authoring_session_id=self.session(),
+        )
+        try:
+            return merge()
+        except MCPToolError as e:
+            if "approv" not in str(e).lower():
+                raise
+            self.hr.review_pull_request(
+                use_case_id=self.ids.workflow, pull_request_id=pr_id, type="approve",
+                authoring_session_id=self.session(),
+            )
+            return merge()
 
     def rollback(self, champion_branch_id: str) -> dict:
         """Restore a kept champion's prompt on development-branch, then deploy it.

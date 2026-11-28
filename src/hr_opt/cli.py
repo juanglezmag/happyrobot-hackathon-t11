@@ -40,17 +40,48 @@ def _seed_baseline(platform, state, path: Path) -> None:
     print(f"seeded {len(train)} train calls from {path.name}")
 
 
-def _platform(mock: bool):
+def _platform(mock: bool, champion: str | None = None):
+    """The platform, aimed at development-branch or, with `champion`, at that HappyRobot branch."""
     if mock:
         from hr_opt.coach.fake import FakePlatform
 
-        return FakePlatform()
-    from hr_opt.happyrobot.platform import HappyRobotPlatform
+        platform = FakePlatform()
+    else:
+        from hr_opt.happyrobot.platform import HappyRobotPlatform
 
-    return HappyRobotPlatform()
+        platform = HappyRobotPlatform()
+    if champion:
+        from dataclasses import replace
+
+        from hr_opt.coach.ab import resolve_branch
+
+        if mock and champion not in {b["name"] for b in platform.branches()}:
+            platform.fork("dev", champion)  # offline: make the champion branch on the fake
+        if champion in ("development-branch", "staging-branch", "production-branch"):
+            raise SystemExit("--champion takes a personal branch (champion/<you>), not an environment")
+        platform.ids = replace(platform.ids, dev_branch=resolve_branch(platform, champion), deploys=False)
+    return platform
 
 
-def _analyze(mock: bool) -> int:
+def _redirect_outputs(out_dir: Path) -> None:
+    """Send state, evidence, changelog and history to `out_dir` instead of the main ones."""
+    import hr_opt.coach.changelog as changelog
+    import hr_opt.coach.loop as loop
+    import hr_opt.history as history
+
+    loop.STATE_PATH = out_dir / "state.json"
+    loop.EVIDENCE_DIR = out_dir / "evidence"
+    loop.append_changelog = lambda *a, **k: changelog.append_changelog(*a, path=out_dir / "CHANGELOG.md", **k)
+    loop.append_history = lambda e: history.append_history(e, out_dir / "history.jsonl")
+
+
+def champion_dir(champion: str) -> Path:
+    import re
+
+    return ROOT / "runs" / "champions" / re.sub(r"[^A-Za-z0-9_.-]+", "_", champion)
+
+
+def _analyze(mock: bool, champion: str | None = None) -> int:
     """Observe + analyze + diagnose, print the report, change nothing anywhere."""
     from hr_opt.coach import brain
     from hr_opt.coach.loop import CoachConfig, State, evaluate
@@ -59,11 +90,13 @@ def _analyze(mock: bool) -> int:
     if mock:
         from hr_opt.coach.fake import FakeBrainClient
 
-        platform, client, state = _platform(True), FakeBrainClient(), State()
+        platform, client, state = _platform(True, champion), FakeBrainClient(), State()
     else:
         from hr_opt.llm import get_client
 
-        platform, client, state = _platform(False), get_client(), State.load()
+        if champion:
+            _redirect_outputs(champion_dir(champion))
+        platform, client, state = _platform(False, champion), get_client(), State.load()
     prompt = platform.get_prompt(platform.ids.dev_branch)
     train = [CallOutcome(**d) for d in state.train_evidence] if state.champion_prompt == prompt else []
     if not train:
@@ -92,8 +125,14 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--mock", action="store_true", help="fake platform + fake brain (no network)")
     c.add_argument("--seed-baseline", type=Path, help="baseline json with scorer run ids")
     c.add_argument("--until", help="keep iterating until HH:MM (local), then stop")
+    c.add_argument(
+        "--champion",
+        help="improve this HappyRobot branch (e.g. champion/teddy) instead of development: forks "
+        "from it, promotes into it (merge only, never deploys); outputs in runs/champions/<name>/",
+    )
     an = sub.add_parser("analyze", help="read-only: analyze + diagnose the champion's train calls")
     an.add_argument("--mock", action="store_true")
+    an.add_argument("--champion", help="analyze this HappyRobot branch instead of development")
     ab = sub.add_parser("ab", help="A/B two HappyRobot branches on the same buyers")
     ab.add_argument("--a", required=True, help="branch name or id (e.g. champion/teddy)")
     ab.add_argument("--b", required=True, help="branch name or id (e.g. champion/juan)")
@@ -109,35 +148,28 @@ def main(argv: list[str] | None = None) -> int:
         print(report(run_ab(platform, args.a, args.b, args.repeats, args.synthetic)))
         return 0
     if args.cmd == "analyze":
-        return _analyze(args.mock)
+        return _analyze(args.mock, args.champion)
 
     from hr_opt.coach.loop import CoachConfig, State, frozen, run_iteration
 
     cfg = CoachConfig(repeats=args.repeats, dry_run=args.dry_run)
     if args.mock:
-        from hr_opt.coach.fake import FakeBrainClient, FakePlatform
+        from hr_opt.coach.fake import FakeBrainClient
 
-        platform, client = FakePlatform(), FakeBrainClient()
+        platform, client = _platform(True, args.champion), FakeBrainClient()
         state = State()
-        import hr_opt.coach.changelog as changelog
-        import hr_opt.coach.loop as loop
-        import hr_opt.history as history
-
-        mock_dir = ROOT / "runs" / "mock"
-        loop.STATE_PATH = mock_dir / "state.json"
-        loop.EVIDENCE_DIR = mock_dir / "evidence"
-        loop.append_changelog = lambda *a, **k: changelog.append_changelog(
-            *a, path=mock_dir / "CHANGELOG.md", **k
-        )
-        loop.append_history = lambda e: history.append_history(e, mock_dir / "history.jsonl")
+        _redirect_outputs(ROOT / "runs" / "mock")
     else:
-        from hr_opt.happyrobot.platform import HappyRobotPlatform
         from hr_opt.llm import get_client
 
-        platform, client = HappyRobotPlatform(), get_client()
+        if args.champion:
+            _redirect_outputs(champion_dir(args.champion))
+        platform, client = _platform(False, args.champion), get_client()
         state = State.load()
         if args.seed_baseline:
             _seed_baseline(platform, state, args.seed_baseline)
+    if args.champion:
+        print(f"coach target: {args.champion} (merge only, never deploys)")
 
     n = 0
     while True:

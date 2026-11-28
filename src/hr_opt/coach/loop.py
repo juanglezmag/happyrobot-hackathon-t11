@@ -276,7 +276,8 @@ def run_iteration(
     verdict.stats["analysis"] = analysis_stats
     kind = DecisionKind.PROMOTE if verdict.promote else DecisionKind.REJECT
     reason = verdict.reason
-    if verdict.promote and (cfg.dry_run or frozen(cfg)):
+    deploys = getattr(platform.ids, "deploys", True)  # the freeze only guards development
+    if verdict.promote and (cfg.dry_run or (deploys and frozen(cfg))):
         kind, reason = (
             DecisionKind.REJECT,
             reason + (" | dry run" if cfg.dry_run else " | after freeze: not promoted"),
