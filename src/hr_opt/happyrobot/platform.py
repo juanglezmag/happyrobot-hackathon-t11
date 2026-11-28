@@ -186,8 +186,19 @@ class HappyRobotPlatform:
         targets = out.get("targets") or out.get("deployment_targets") or []
         return next(t["id"] for t in targets if t.get("environment") == "development")
 
-    def promote(self, branch_id: str, title: str, description: str) -> dict:
-        """PR candidate -> development-branch, merge, deploy development at 100% traffic."""
+    def _dev_live_commit(self) -> str | None:
+        out = self.hr.get_deployment_targets(use_case_id=self.ids.workflow)
+        dev = next((t for t in out.get("targets", []) if t.get("environment") == "development"), {})
+        return (dev.get("latest_deployment") or {}).get("commit_id")
+
+    def promote(self, branch_id: str, title: str, description: str, wait_s: float = 90) -> dict:
+        """PR candidate -> development-branch, approve, merge, make sure development deploys it.
+
+        HappyRobot needs one approval on every PR into an environment branch, protected or not
+        (docs: pipeline-and-rules, "Approvals apply to every pull request into the branch").
+        development-branch's merge rule allows self-approval, so the coach approves its own PR.
+        Development auto-deploys on PR merge; we only deploy explicitly if that did not happen.
+        """
         pr = self.hr.create_pull_request(
             use_case_id=self.ids.workflow,
             source_branch_id=branch_id,
@@ -197,17 +208,31 @@ class HappyRobotPlatform:
             authoring_session_id=self.session(),
         )
         pr_id = _find_key(pr, "id", within="pull_request") or _find_key(pr, "pull_request_id")
-        self.hr.merge_pull_request(
+        self.hr.review_pull_request(
+            use_case_id=self.ids.workflow,
+            pull_request_id=pr_id,
+            type="approve",
+            authoring_session_id=self.session(),
+        )
+        merged = self.hr.merge_pull_request(
             use_case_id=self.ids.workflow,
             pull_request_id=pr_id,
             authoring_session_id=self.session(),
         )
-        dep = self.hr.create_deployment(
-            use_case_id=self.ids.workflow,
-            target_id=self.dev_target(),
-            authoring_session_id=self.session(),
-        )
-        return {"pull_request_id": pr_id, "deployment": dep}
+        commit = self.head_commit(self.ids.dev_branch)  # merge result, may be a merge commit
+        deadline = time.monotonic() + wait_s
+        live = self._dev_live_commit()
+        while live != commit and time.monotonic() < deadline:
+            self.sleep(10)
+            live = self._dev_live_commit()
+        dep = None
+        if live != commit:
+            dep = self.hr.create_deployment(
+                use_case_id=self.ids.workflow,
+                target_id=self.dev_target(),
+                authoring_session_id=self.session(),
+            )
+        return {"pull_request_id": pr_id, "merged": merged, "auto_deployed": dep is None, "deployment": dep}
 
     def rollback(self, champion_branch_id: str) -> dict:
         """Restore a kept champion's prompt on development-branch, then deploy it.
